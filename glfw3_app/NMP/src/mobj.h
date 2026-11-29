@@ -74,13 +74,14 @@ typedef struct {
 #endif
 
 typedef struct {
-	short	mode;
-	short	flip;
-	short	x, y, h, v;
-	short	color;
-	short	chaptr;
-	short	chasiz;
-	short 	tmp;
+	uint16_t	mode;
+	uint16_t	flip;
+	int16_t		x, y;
+	uint16_t	h, v;
+	uint16_t	color;
+	uint16_t	chaptr;
+	uint16_t	chasiz;
+	uint16_t 	cx;
 } MOBJ;
 
 typedef struct {
@@ -113,8 +114,8 @@ void SetupRelativePosition(POINT *pos);
 void InstallCLUT(const uint8_t *, int);
 void InstallMotionObjectDouble(const char *name, ANIME *);
 void InstallMotionObject(const char *name, ANIME *);
-void SetupObject(const MOBJ *mobj);
-void SetupObjectLine(int x0, int y0, int x1, int y1, int c);
+uint32_t SetupObject(const MOBJ *mobj);
+void SetupObjectLine(int x0, int y0, int x1, int y1, uint32_t c);
 void SetupObjectLineWithMesh(int x0, int y0, int x1, int y1, int c);
 void SetupObjectBox(int x0, int y0, int x1, int y1, int c);
 void SetupObjectFrame(int, int, int, int, int);

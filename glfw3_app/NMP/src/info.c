@@ -2972,14 +2972,13 @@ void MobjInfo(int x, int y, int no, int sx, int sy)
 	h *= sx; h >>= 8;
 	v *= sy; v >>= 8;
 	if(f) {
-	ox *= sx; ox >>= 8;
-	oy *= sy; oy >>= 8;
-	mobj->x = x + ox;
-	mobj->y = y + oy;
-	}
-	else {
-	mobj->x = x - (h / 2);
-	mobj->y = y - (v / 2);
+		ox *= sx; ox >>= 8;
+		oy *= sy; oy >>= 8;
+		mobj->x = x + ox;
+		mobj->y = y + oy;
+	} else {
+		mobj->x = x - (h / 2);
+		mobj->y = y - (v / 2);
 	}
 	mobj->color = 0;
 	SetupResizeObject(mobj, h-1, v-1);
@@ -3184,32 +3183,27 @@ void MobjInfo2(int x, int y, int sx, int sy)
 }
 
 /*------------------------------------------------------/
-/	Infomation Service				/
+/	Infomation Service									/
 /------------------------------------------------------*/
 void CreateInfoScore(const char *ptr)
 {
-	int	i, j, k, l, f;
-
-	f = 0;
-	for(i=0; i<12; ++i)
-	{
-	if( ptr[i] ) f |= 1;
-	f <<= 1;
+	int f = 0;
+	for(int i = 0; i < 12; ++i) {
+		if(ptr[i] != 0) f |= 1;
+		f <<= 1;
 	}
 
-	l = 15;
+	int l = 15;
 	infoScore[l] = 0;
 	l--;
-	j = 0x0fff;
-	for(i=0; i<12; ++i)
-	{
-	k = *ptr;
-	ptr++;
-	infoScore[l] = k + '0';
-	l--;
-	if(i >= 1 && (f & j)==0) break;
-	if(i==2 || i==5 || i==8) { infoScore[l] = ','; l--; }
-	j >>= 1;
+	int j = 0x0fff;
+	for(int i = 0; i < 12; ++i) {
+		char k = *ptr++;
+		infoScore[l] = k + '0';
+		l--;
+		if(i >= 1 && (f & j) == 0) break;
+		if(i == 2 || i == 5 || i == 8) { infoScore[l] = ','; l--; }
+		j >>= 1;
 	}
 	l++;
 	infoText[0] = &infoScore[l];
@@ -3693,25 +3687,25 @@ movieBkd:
 
 		ptr = anime4Ctables[i - 3];
 		while((i = *ptr++) != -1) {
-		p = (int *)GetResource("IF04", i);
-		for(i=0; i<4; ++i) {
-///			j = GetCashThruChar(&slaveSync);
-			j = slaveSync;
-///			while(j == GetCashThruChar(&slaveSync)) ; 
-			while(j == slaveSync) ; 
-			while(infoPause == 0) ; 
-///			k = GetCashThruShort((char *)&slaveTaskNo);
-			k = slaveTaskNo;
-			if(k>=0 && k!=l) goto slaveEscape;
+			p = (int *)GetResource("IF04", i);
+			for(i = 0; i < 4; ++i) {
+///				j = GetCashThruChar(&slaveSync);
+				j = slaveSync;
+///				while(j == GetCashThruChar(&slaveSync)) ; 
+				while(j == slaveSync) ; 
+				while(infoPause == 0) ; 
+///				k = GetCashThruShort((char *)&slaveTaskNo);
+				k = slaveTaskNo;
+				if(k>=0 && k!=l) goto slaveEscape;
 			}
-		ExtractBitFrame(p);
+			ExtractBitFrame(p);
 		}
 		dst = color4Address;
-		for(j=0; j<((256*96)>>2); ++j) *dst++ = 0;
+		for(j = 0; j < ((256 * 96) >> 2); ++j) *dst++ = 0;
 
 ///		k = GetCashThruShort((char *)&slaveTaskNo);
 		k = slaveTaskNo;
-		if(k>=0 && k!=l) goto slaveEscape;
+		if(k >= 0 && k != l) goto slaveEscape;
 		slaveTaskNo = 0;
 		break;
 	default:

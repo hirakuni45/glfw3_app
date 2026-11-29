@@ -45,7 +45,7 @@ static void EntryGameInit(void);
 static void MainGame3D(void);
 static int GameDemo3D(void);
 static int Game3D(void);
-static void MaskSub(int, int, int, int);
+static void MaskSub(int no, int x, int y, int size, uint32_t idx);
 
 uint32_t clutSave[256];
 uint32_t clutLupe[16];
@@ -641,7 +641,7 @@ static void EntryGameInit(void)
 		SetCLUTi(i + 256, clutBuff[i]);
 	}
 
-	{  // エンディアンの変換
+	{  // エンディアンの変換（FIELD 構造体）
 		const uint8_t *src = (const uint8_t *)GetResource("PARA", 0);
 		uint32_t *dst = (uint32_t *)&fieldPad;
 		for(int i = 0; i < sizeof(FIELD); i += sizeof(int)) {
@@ -656,7 +656,7 @@ static void EntryGameInit(void)
 		}
 	}
 	int vectIdx = 0;
-	{  // エンディアンの変換
+	{  // エンディアンの変換（short 型配列）
 		for(int i = 0; i < VECT_NUM; ++i) vectPad[i] = 0xffff;
 		uint16_t pov;
 		const uint16_t *vect = (const uint16_t *)GetResource("HITS", 0);
@@ -907,14 +907,13 @@ int MobjScore(int x, int y, const char *ptr)
 {
 	int f = 0;
 	for(int i = 0; i < 12; ++i) {
-		if( ptr[i] ) f |= 1;
+		if(ptr[i] != 0) f |= 1;
 		f <<= 1;
 	}
 
 	int j = 0x0fff;
 	for(int i = 0; i < 12; ++i) {
-		int k = *ptr;
-		ptr++;
+		int k = *ptr++;
 		x -= 16;
 		if(y >= 0) MobjInfoText(x, y, 2, k + 30);
 		if(i >= 1 && (f & j)==0) break;
@@ -929,70 +928,66 @@ int MobjScore(int x, int y, const char *ptr)
 
 void MobjBall(int x, int y, int size, int maskno, int no)
 {
-	short	h, v, *msk, *tbl, *ptr;
-	int	i, j, k, l, m, n, f;
-	int	xt, yt, xb, yb;
-	MOBJ *mobj;
-
 	if(size > 31) size = 31;
 	else if(size < 9) size = 9;
 
-	h = screenWidth >> 1;
-	v = screenHeight >> 1;
-	l = 31 - size;
-	mobj = ballsAnime.mobj + l;
+	short h = screenWidth >> 1;
+	short v = screenHeight >> 1;
+	int l = 31 - size;
+	MOBJ *mobj = ballsAnime.mobj + l;
 	mobj->x = h + x - wposX - vibrX - (size >> 1);
 	mobj->y = v - y - wposY - vibrY - (mobj->v >> 1);
 	mobj->color = 0x10;
-	SetupObject(mobj);
+
+	uint32_t idx = SetupObject(mobj);
+
+//	h = mobj->h >> 1;
+//	v = mobj->v >> 1;
 #if 0
-	h = mobj->h >> 1;
-	v = mobj->v >> 1;
 	x = mobj->x;
 	y = mobj->y;
-	j = 440;
+	int j = 440;
 	if(mobj->y >= j) {
-	j = mobj->y;
-	for(i=0; i<32; ++i) SetupObjectLine(mobj->x, j+i, mobj->x+32, j+i, 0);
+		j = mobj->y;
+		for(int i = 0; i < 32; ++i) {
+			SetupObjectLine(mobj->x, j + i, mobj->x + 32, j + i, idx);
+		}
 	}
+#endif
 
 	size++;
-	MaskSub(maskno, x, y, size);
-	MaskSub(maskno+2, x, y, size);
-#endif
+	MaskSub(maskno,     x, y, size, idx);
+	MaskSub(maskno + 2, x, y, size, idx);
 }
 
-static void MaskSub(int no, int x, int y, int size)
+static void MaskSub(int no, int x, int y, int size, uint32_t idx)
 {
-	short	*msk, *tbl, *ptr;
-	int	i, j, k, n, m, l;
-	int	xt, yt, xb, yb;
-
-	msk = maskPtr[no];
-	i = *msk++;
-	xt = *msk++; yt = *msk++;
-	xb = *msk++; yb = *msk++;
-	tbl = msk + (y - yt);
-	msk += (yb - yt) + 1;
+	short *msk = maskPtr[no];
+	int i = *msk++;
+	int xt = *msk++;
+	int yt = *msk++;
+	int xb = *msk++;
+	int yb = *msk++;
+	short *tbl = msk + (y - yt);
+	*msk += (yb - yt) + 1;
 	if(xt <= x && xb > x && (yt-size) <= y && yb > y) {
-	for(j=0; j<size; ++j)
-		{
-		l = y + j;
-		if(l>=yb) break;
-		m = *tbl++;
-		n = *tbl;
-		if(l >= 0) {
-			l -= wposY;
-			ptr = msk + m + m;
-			k = n - m;
-			while( k ) {
-				m = *ptr++;
-				n = *ptr++;
-				if(m < x) m = x;
-				if(n > (x+size)) n = x+size;
-				if(m < n) {
-	if(no < 2) SetupObjectLine(m-vibrX, l-vibrY, n-vibrX, l-vibrY, 0);
-	else SetupObjectLineWithMesh(m-vibrX, l-vibrY, n-vibrX, l-vibrY, 0);
+		for(int j = 0; j < size; ++j) {
+			int l = y + j;
+			if(l >= yb) break;
+			int m = *tbl++;
+			int n = *tbl;
+			if(l >= 0) {
+				l -= wposY;
+				short *ptr = msk + m + m;
+				int k = n - m;
+				while(k != 0) {
+					m = *ptr++;
+					n = *ptr++;
+					if(m < x) m = x;
+					if(n > (x+size)) n = x+size;
+					if(m < n) {
+						if(no < 2) SetupObjectLine(m-vibrX, l-vibrY, n-vibrX, l-vibrY, 0);
+						else SetupObjectLineWithMesh(m-vibrX, l-vibrY, n-vibrX, l-vibrY, 0);
 					}
 				k--;
 				}
@@ -1003,11 +998,9 @@ static void MaskSub(int no, int x, int y, int size)
 
 void MobjFlipper(int x, int y, int no)
 {
-	MOBJ	*mobj;
-
 	x -= wposX + vibrX;
 	y -= wposY + vibrY;
-	mobj = flipperAnime.mobj + (no & 15);
+	MOBJ *mobj = flipperAnime.mobj + (no & 15);
 	if(no & 0x10) mobj->flip = VDP1_CMD_H_FLIP;
 	else mobj->flip = 0;
 	mobj->x = x;
@@ -1018,11 +1011,9 @@ void MobjFlipper(int x, int y, int no)
 
 void MobjDropTarget(int x, int y, int no)
 {
-	MOBJ	*mobj;
-
 	x -= wposX + vibrX;
 	y -= wposY + vibrY;
-	mobj = dropAnime.mobj + no;
+	MOBJ *mobj = dropAnime.mobj + no;
 	mobj->x = x;
 	mobj->y = y;
 	SetupObject(mobj);
@@ -1030,11 +1021,9 @@ void MobjDropTarget(int x, int y, int no)
 
 void MobjJetBumper(int x, int y, int no)
 {
-	MOBJ	*mobj;
-
 	x -= wposX + vibrX;
 	y -= wposY + vibrY;
-	mobj = jetsAnime.mobj + no;
+	MOBJ *mobj = jetsAnime.mobj + no;
 	mobj->x = x;
 	mobj->y = y;
 	SetupObject(mobj);
@@ -1042,11 +1031,9 @@ void MobjJetBumper(int x, int y, int no)
 
 void MobjSlingShot(int x, int y, int no)
 {
-	MOBJ	*mobj;
-
 	x -= wposX + vibrX;
 	y -= wposY + vibrY;
-	mobj = slingAnime.mobj + no;
+	MOBJ *mobj = slingAnime.mobj + no;
 	mobj->x = x;
 	mobj->y = y;
 	SetupObject(mobj);	
@@ -1054,16 +1041,13 @@ void MobjSlingShot(int x, int y, int no)
 
 int MobjFont(int x, int y, int n)
 {
-	int	i, j;
-	MOBJ	*mobj;
-
 	n -= 0x20;
 	if(n >= 0x40) n -= 0x20;
 	if(n > 0 && n < 64) {
-	mobj = fontAnime.mobj + n - 1;
-	mobj->x = x;
-	mobj->y = y;
-	SetupResizeObject(mobj, 32-1, 30-1);
+		MOBJ *mobj = fontAnime.mobj + n - 1;
+		mobj->x = x;
+		mobj->y = y;
+		SetupResizeObject(mobj, 32-1, 30-1);
 	}
 	return (fontSizeTables[n] << 1) + 2;
 }
@@ -1073,21 +1057,19 @@ void MobjString(int x, int y, const char *ptr)
 	int	n;
 
 	while((n = *ptr++) != 0) {
-	x += MobjFont(x, y, n);
+		x += MobjFont(x, y, n);
 	}
 }
 
 void MobjStringC(int x, int y, const char *ptr)
 {
-	int	n, m;
-	const char *p;
-
-	p = ptr;
-	m = 0;
+	const char *p = ptr;
+	int m = 0;
+	int	n;
 	while((n = *p++) != 0) {
-	n -= 0x20;
-	if(n >= 0x40) n -= 0x20;
-	if(n > 0 && n < 64) m += (fontSizeTables[n] << 1) + 2;
+		n -= 0x20;
+		if(n >= 0x40) n -= 0x20;
+		if(n > 0 && n < 64) m += (fontSizeTables[n] << 1) + 2;
 	}
 	x -= m >> 1;
 

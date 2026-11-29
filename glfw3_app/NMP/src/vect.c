@@ -19,7 +19,6 @@ typedef struct {
 
 extern int screenWidth, screenHeight;
 
-static void ValuePrintf(int v);
 static void TestMapSub(HIT *hit, int w, int h, int s);
 static void ScanArea(void);
 static int CheckArea(HIT *ptr, int xs, int ys, int xe, int ye);
@@ -69,7 +68,7 @@ short movegateMax, magnaLockMax;
 /	Create HIT-MAP data.								/
 /														/
 /------------------------------------------------------*/
-void PickUpFirst(const short *vect, int limit)
+void PickUpFirst(const short *vect, int vnum)
 {
 	short pos[16];
 	BALL *blp;
@@ -78,20 +77,16 @@ void PickUpFirst(const short *vect, int limit)
 	blp = &ball[0];
 	short atr;
 	int all = 0;
-	int num = 0;
 	while((atr = *vect++) != -1) {
 		++all;
-		short pn = *vect;
-		all += pn * 3 + 1;
-		if(all >= limit) {
-			printf("Error... Type: 0x%04X Num: %d\n", atr & 0xffff, pn);
+		all += *vect * 3 + 1;
+		if(all >= vnum) {
+			printf("    Error stall 'PickUpFirst' %d/%d\n", all, vnum);
 			break;
 		}
 		switch(atr & ATTR_MASK) {
 		case BALLS:
-			num = GetPositions(vect, &pos[0]);
-			if(all >= limit) break;
-			vect += num;
+			vect += GetPositions(vect, &pos[0]);
 			if((atr & 3) == 2) {
 				psychoSaveX = pos[0];
 				psychoSaveY = pos[1];
@@ -117,15 +112,23 @@ void PickUpFirst(const short *vect, int limit)
 			}
 			break;
 		default:
-			num = *vect;
-			vect += num * 3 + 1;
+			vect += *vect * 3 + 1;
 			break;
 		}
 	}
-#ifdef REPORT
-	printf("Ball pickup loop count: %d\n", all);
-#endif
 }
+
+#ifdef REPORT
+static void ValuePrintf(int v)
+{
+	int	a, b;
+
+	a = (v * fieldHeightMax) / 63956;
+	v -= (a * 63956) / fieldHeightMax;
+	b = (v * fieldHeightMax * 10) / 63956;
+	printf("%d.%0d", a, b);
+}
+#endif
 
 void MakeupVectors(FIELD *para, const short *vect, int vnum, const char *text)
 {
@@ -151,13 +154,21 @@ void MakeupVectors(FIELD *para, const short *vect, int vnum, const char *text)
 
 	vc = fp = sw = 0;
 	short atr;
+	int all = 0;
 	while((atr = *vect++) != -1)
 	{
-	if(hit >= &hitList[HIT_MAX]) {
-///		LaunchDebugger("Over Flow HITs !!!");
-		printf("Over Flow HITs !!!");
-		return;
-	}
+		++all;
+		all += *vect * 3 + 1;
+		if(all >= vnum) {
+			printf("    Error stall 'MakeupVectors' %d/%d\n", all, vnum);
+			break;
+		}
+
+		if(hit >= &hitList[HIT_MAX]) {
+///			LaunchDebugger("Over Flow HITs !!!");
+			printf("Over Flow HITs !!!\n");
+			return;
+		}
 	switch(atr & ATTR_MASK)
 		{
 	case BALLS:
@@ -282,7 +293,6 @@ void MakeupVectors(FIELD *para, const short *vect, int vnum, const char *text)
 	printf("Total Switch: %d\n", sw);
 	printf("\n");
 
-#if 0
 	for(int i = 0; i < 4; ++i) {
 		if(flipper[i].hl > 0) {
 			xyz[0] = flipper[i].cx;
@@ -294,7 +304,7 @@ void MakeupVectors(FIELD *para, const short *vect, int vnum, const char *text)
 			printf("Flipper #%d location: X=%d, Y=%d [pixcel]\n", i+1, flipper[i].prx, flipper[i].pry);
 		}
 	}
-#endif
+
 	printf("\n");
 	printf("Field Height = %d [mm]\n", para->fieldHeight);
 	printf("Field Width  = %d [mm]\n", para->fieldWidth);
@@ -344,20 +354,11 @@ void MakeupVectors(FIELD *para, const short *vect, int vnum, const char *text)
 #endif
 }
 
-static void ValuePrintf(int v)
-{
-	int	a, b;
-
-	a = (v * fieldHeightMax) / 63956;
-	v -= (a * 63956) / fieldHeightMax;
-	b = (v * fieldHeightMax * 10) / 63956;
-	printf("%d.%0d", a, b);
-}
 
 /*------------------------------------------------------/
-/							/
-/	Display HIT-MAP Vector.				/
-/							/
+/														/
+/	Display HIT-MAP Vector.								/
+/														/
 /------------------------------------------------------*/
 /*
 void TestMap(int width, int height, int scale, int fff)
@@ -459,6 +460,7 @@ static void TestMapSub(HIT *hit, int w, int h, int s)
 	}
 }
 */
+
 static void ScanArea(void)
 {
 	int	i, j, k, l, m, n, f, x, y;

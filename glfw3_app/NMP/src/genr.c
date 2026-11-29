@@ -2790,21 +2790,21 @@ void ServicePlayerInfo(PLAYER *ply)
 {
 	int	x, y, i;
 
-	if(optionMenuPad[OPTION_NO_PLAYER]!=0 && trialEnable==0 && geEnable==0) {
-	x = MobjScore(0, -1, ply->score);
-	MobjScore(16 - x, 16, ply->score);
-	MobjScore(640-16, 16, (ply+1)->score);
-	if(playerNo) x = 640 - 32; else x = 16;
-	y = 48;
-	}
-	else {
-	MobjScore(640-16, 16, ply->score);
-	x = 16;
-	y = 16;
+	if(optionMenuPad[OPTION_NO_PLAYER] != 0 && trialEnable==0 && geEnable==0) {
+		x = MobjScore(0, -1, ply->score);
+		MobjScore(16 - x, 16, ply->score);
+		MobjScore(640 - 16, 16, (ply+1)->score);
+		if(playerNo) x = 640 - 32; else x = 16;
+		y = 48;
+	} else {
+		MobjScore(640 - 16, 16, ply->score);
+		x = 16;
+		y = 16;
 	}
 	if(playerNo) ply++;
-	if((vsyncCounter & 31) > 22)
+	if((vsyncCounter & 31) > 22) {
 		MobjInfoText(x, y, 2, ply->ballInPlay + 30);
+	}
 }
 
 void ServicePlayerSelector(void)

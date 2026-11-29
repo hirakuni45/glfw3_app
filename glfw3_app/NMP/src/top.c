@@ -51,11 +51,11 @@ static void ServiceSMPC(void);
 static int TakePeriId(unsigned char *, int, unsigned char *);
 static void ServiceInputMethod(uint32_t padbits);
 
-static const unsigned short vramCycle[] = {
-	0xef44,0xffff,			/* V-RAM A0 */
-	0xffff,0xffff,			/* V-RAM A1 */
-	0xfe44,0xffff,			/* V-RAM B0 */
-	0xffff,0xffff };		/* V-RAM B1 */
+/// static const unsigned short vramCycle[] = {
+///	0xef44,0xffff,			/* V-RAM A0 */
+///	0xffff,0xffff,			/* V-RAM A1 */
+///	0xfe44,0xffff,			/* V-RAM B0 */
+///	0xffff,0xffff };		/* V-RAM B1 */
 static short smpcPtr = 0;
 static volatile char turnSMPC, flagSMPC = 0;
 static unsigned char timeData[16];
@@ -71,6 +71,7 @@ static short volWait = 0;
 static const char *soundGroupPtr;
 static char soundAreaNo;
 static uint32_t padLevelMaster;
+static int bg_position_x, bg_position_y;
 
 volatile uint32_t clutTransBit = 0;
 volatile uint32_t clutTransMask = 1;
@@ -92,6 +93,12 @@ uint32_t clutBuff[CLUT_MAX];
 
 static uint32_t clutHard[CLUT_MAX];
 const uint32_t *GetCLUT() { return clutHard; }
+
+void get_BG_POSITION(int *x, int *y)
+{
+	*x = bg_position_x;
+	*y = bg_position_y;
+}
 
 void main_nmp(int no)
 {
@@ -594,6 +601,8 @@ void ExitVsync(void)
 
 void PresetBGposition(int x, int y)
 {
+	bg_position_x = x;
+	bg_position_y = y;
 ///	SCL_Open(SCL_NBG0);
 ///		SCL_MoveTo(FIXED(x), FIXED(y),0);
 ///	SCL_Close();

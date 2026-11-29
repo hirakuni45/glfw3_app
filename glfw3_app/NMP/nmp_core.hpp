@@ -17,14 +17,16 @@ extern "C" {
 	const uint32_t *GetCLUT();
 	uint8_t *get_VDP1_VRAM_TOP();
 	uint8_t *get_VDP2_VRAM_TOP();
+	void get_BG_POSITION(int *x, int *y);
 };
 
 struct MOBJ {
-	short	mode;
-	short	flip;
-	short	x, y, h, v;
-	short	color;
-	short	chaptr;
-	short	chasiz;
-	short	tmp;
+	uint16_t	mode;
+	uint16_t	flip;
+	int16_t		x, y;
+	uint16_t	h, v;
+	uint16_t	color;
+	uint16_t	chaptr;
+	uint16_t	chasiz;
+	uint16_t	cx;
 };

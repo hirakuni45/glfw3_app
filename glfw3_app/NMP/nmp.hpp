@@ -9,6 +9,7 @@
 */
 //=========================================================================//
 #include <format>
+#include <map>
 #include "main.hpp"
 #include "utils/i_scene.hpp"
 #include "utils/director.hpp"
@@ -29,9 +30,22 @@
 #include "src/saturn.h"
 #include "nmp_core.hpp"
 
+static constexpr uint32_t mobj_pad_max_ = 512;
 static uint32_t mobj_idx_pos_ = 0;
 static uint32_t mobj_idx_last_ = 0;
-static MOBJ mobj_pad_[64];
+static MOBJ mobj_pad_[mobj_pad_max_];
+
+struct motion_object_line_t {
+	int			x0;
+	int			y0;
+	int			x1;
+	int			y1;
+	uint32_t	c;
+};
+static constexpr uint32_t mobj_line_pad_max_ = 512;
+static uint32_t mobj_line_idx_pos_ = 0;
+static uint32_t mobj_line_idx_last_ = 0;
+static motion_object_line_t mobj_line_pad_[mobj_line_pad_max_];
 
 extern "C" {
 
@@ -39,20 +53,38 @@ extern "C" {
 	{
 		mobj_idx_pos_ = 0;
 		mobj_idx_last_ = 0;
+		mobj_line_idx_pos_ = 0;
+		mobj_line_idx_last_ = 0;
 	}
 
-	void setup_motion_object(const void* mobj)
+	uint32_t setup_motion_object(const void* mobj)
 	{
-		if(mobj_idx_pos_ < 64) {
+		uint32_t idx = 0;
+		if(mobj_idx_pos_ < mobj_pad_max_) {
 			auto p = static_cast<const MOBJ*>(mobj);
 			mobj_pad_[mobj_idx_pos_] = *p;
+			idx  = mobj_idx_pos_;
 			mobj_idx_pos_++;
+		}
+		return idx;
+	}
+
+	void setup_motion_object_line(int x0, int y0, int x1, int y1, uint32_t c)
+	{
+		if(mobj_line_idx_pos_ < mobj_line_pad_max_) {
+			mobj_line_pad_[mobj_line_idx_pos_].x0 = x0;
+			mobj_line_pad_[mobj_line_idx_pos_].x1 = x1;
+			mobj_line_pad_[mobj_line_idx_pos_].y0 = y0;
+			mobj_line_pad_[mobj_line_idx_pos_].y1 = y1;
+			mobj_line_pad_[mobj_line_idx_pos_].c  = c;
+			mobj_line_idx_pos_++;
 		}
 	}
 
 	void end_motion_object(void)
 	{
 		mobj_idx_last_ = mobj_idx_pos_;
+		mobj_line_idx_last_ = mobj_line_idx_pos_;
 	}
 }
 
@@ -90,7 +122,10 @@ namespace app {
 		static const int sample_rate_ = 44100;
 		static const int audio_len_   = sample_rate_ / 60;
 
-		uint8_t			fb_[fb_width_ * fb_height_ * 4];
+		typedef std::map<uint32_t, uint32_t> LINE_MAP;
+		LINE_MAP	line_map_;
+
+		uint8_t		fb_[fb_width_ * fb_height_ * 4];
 
 		uint32_t pad_() noexcept
 		{
@@ -188,70 +223,136 @@ namespace app {
 
 		void service_SATURN_BG() noexcept
 		{
-			const uint8_t* src = get_VDP2_VRAM_TOP();
+			int xp, yp;
+			get_BG_POSITION(&xp, &yp);
+			const uint8_t* org = get_VDP2_VRAM_TOP();  // 8 bits color 1024x512
 			uint8_t* dst = fb_;
 			for(int y = 0; y < 448; ++y) {
+				const uint8_t *src = &org[((y + yp) & 511) * 1024];
 				const uint32_t* clut = GetCLUT();
 				for(int x = 0; x < 640; ++x) {
-					uint8_t idx = src[x];
+					uint8_t idx = src[(x + xp) & 1023];
 					*dst++ = (clut[idx]) & 0xff;
 					*dst++ = (clut[idx] >> 8) & 0xff;
 					*dst++ = (clut[idx] >> 16) & 0xff;
 					*dst++ = 255;
 				}
-				src += 1024;
 			}
 		}
 
-		void render_mobj(const MOBJ& mobj) noexcept
+		void create_line_map() noexcept
 		{
+			line_map_.clear();
+			for(uint32_t i = 0; i < mobj_line_idx_last_; ++i) {
+				line_map_.emplace(mobj_line_pad_[i].c, i);
+			}
+		}
+
+		void render_mobj(const MOBJ& mobj, uint32_t idx) noexcept
+		{
+			static constexpr uint16_t VDP1_CMD_H_FLIP = 0x0010;
+			static constexpr uint16_t VDP1_CMD_V_FLIP = 0x0020;
+
+			uint32_t sy = mobj.chasiz & 0xff;  // 元の高さ
+			uint32_t sx = mobj.cx;  // 元の横幅
 			int yt = mobj.y;
 			int xt = mobj.x;
 			int ye = mobj.y + mobj.v;
 			int xe = mobj.x + mobj.h;
+			uint32_t dy;
+			uint32_t dx;
+			if(mobj.flip & 1) {
+				dy = (sy << 8) / mobj.v;
+				dx = (sx << 8) / mobj.h;
+			} else {
+				dy = 0x100;
+				dx = 0x100;
+			}
+
+			auto mit = line_map_.find(idx);
+			if(mit != line_map_.end()) {
+				for(uint32_t i = mit->second; i < mobj_line_idx_last_; ++i) {
+					const auto& t = mobj_line_pad_[i];
+					if(t.y0 >= yt && t.y0 < ye) {
+
+					}
+				}
+			}
 
 			const uint32_t* clut_org = GetCLUT();
 			clut_org += mobj.color;
 
 			const uint8_t* src = get_VDP1_VRAM_TOP();
 			src += static_cast<uint32_t>(mobj.chaptr) << 3;
-			uint32_t srcofs = 0;
+
+			bool h_flip = false;
+			if((mobj.flip & VDP1_CMD_H_FLIP) != 0) {
+				h_flip = true;
+			}
+			bool v_flip = false;
+			if((mobj.flip & VDP1_CMD_V_FLIP) != 0) {
+				v_flip = true;
+			}
+
+			if(mobj.mode == 0) {
+				dx >>= 1;
+			}
+
+			uint32_t dyy = 0;
 			for(int y = yt; y < ye; ++y) {
-				auto ofs = srcofs;
-				srcofs += mobj.h;
-				if(y >= 0 && y < fb_height_) ;
-				else {
+				uint32_t dxx = (dyy >> 8) * sx;
+				dyy += dy;
+				if(mobj.mode == 0) {  // 16 color
+					dxx <<= 7;
+				} else {  // 256 color
+					dxx <<= 8;
+				}
+				if(y >= 0 && y < fb_height_) {
+					if(y >= 440) continue;
+				} else {
 					continue;
 				}
-				uint8_t* dst = &fb_[y * fb_width_ * 4];
+				uint8_t* dst;
+				if(v_flip) {
+					dst = &fb_[(ye - y + yt - 1) * fb_width_ * 4];
+				} else {
+					dst = &fb_[y * fb_width_ * 4];
+				}
 				for(int x = xt; x < xe; ++x) {
 					if(x >= 0 && x < fb_width_) {
 						uint8_t idx = 0;
-						if(mobj.mode == 0) {
-							idx = src[ofs >> 1];
-							if((ofs & 1) == 0) idx >>= 4;
+						if(mobj.mode == 0) {  // 16 color
+							idx = src[dxx >> 8];
+							if((dxx & 0x80) == 0) idx >>= 4;
 							idx &= 0xf;
-						} else {
-							idx = src[ofs];
+						} else {  // 256 color
+							idx = src[dxx >> 8];
 						}
 						uint32_t c = clut_org[idx];
 						if(idx != 0) {
-							auto l = x * 4;
+							uint32_t l;
+							if(h_flip) {
+								l = (xe - x + xt - 1) * 4;
+							} else {
+								l = x * 4;
+							}
 							dst[l + 0] = c & 0xff;
 							dst[l + 1] = (c >> 8) & 0xff;
 							dst[l + 2] = (c >> 16) & 0xff;
 							dst[l + 3] = 255;
 						}
 					}
-					ofs++;
+					dxx += dx;
 				}
 			}
 		}
 
 		void service_SATURN_OBJ() noexcept
 		{
+			create_line_map();
+
 			for(uint32_t i = 0; i < mobj_idx_last_; ++i) {
-				render_mobj(mobj_pad_[i]);
+				render_mobj(mobj_pad_[i], i);
 			}
 		}
 
@@ -265,7 +366,9 @@ namespace app {
 			terminal_frame_(nullptr), terminal_core_(nullptr), terminal_(false),
 			menu_frame_(nullptr), menu_(false),
 			volume_(nullptr),
-			dialog_(nullptr)
+			dialog_(nullptr),
+			texfb_(),
+			line_map_()
 		{ }
 
 
@@ -427,7 +530,7 @@ namespace app {
 			@brief  アップデート
 		*/
 		//-----------------------------------------------------------------//
-		void update()
+		void update() noexcept
 		{
 			gl::core& core = gl::core::get_instance();
 			const gl::device& dev = core.get_device();
@@ -473,7 +576,7 @@ namespace app {
 			@brief  レンダリング
 		*/
 		//-----------------------------------------------------------------//
-		void render()
+		void render() noexcept
 		{
 			gl::core& core = gl::core::get_instance();
 
@@ -507,7 +610,7 @@ namespace app {
 			@brief  廃棄
 		*/
 		//-----------------------------------------------------------------//
-		void destroy()
+		void destroy() noexcept
 		{
 			sys::preference& pre = director_.at().preference_;
 			if(filer_ != nullptr) {

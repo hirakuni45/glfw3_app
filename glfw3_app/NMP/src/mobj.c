@@ -41,10 +41,11 @@ static char installMode;
 static uint8_t lineBuff[1024 + 512 + 128 + 1024];
 static const uint8_t bitTbl[] = { 0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01 };
 
-// Motion Object 外部参照 API
+// Motion Object 外部参照 API (nmp.hpp から参照)
 // MOBJ 構造体の定義は外部ソースで行う事
 extern void start_motion_object(void);
-extern void setup_motion_object(const void* mobj);
+extern uint32_t setup_motion_object(const void* mobj);
+extern void setup_motion_object_line(int x0, int y0, int x1, int y1, uint32_t c);
 extern void end_motion_object(void);
 
 void ResetMotionObject(void)
@@ -173,11 +174,22 @@ void InstallMotionObject(const char *name, ANIME *anm)
 	anm->count = i << ANIME_POS_SHIFT;
 }
 
-void SetupObject(const MOBJ *obj)
+uint32_t SetupObject(const MOBJ *obj)
 {
-	setup_motion_object(obj);
-//	printf("MOBJ: %d, %d, (%d), %04X\n", obj->x, obj->y, obj->chasiz, obj->chaptr);
+	MOBJ tmp;
 
+	tmp.mode = obj->mode;
+	tmp.flip = obj->flip;
+	tmp.x = obj->x;
+	tmp.y = obj->y;
+	tmp.h = obj->h;
+	tmp.v = obj->v;
+	tmp.color = obj->color;
+	tmp.chaptr = obj->chaptr;
+	tmp.chasiz = obj->chasiz;
+	tmp.cx = obj->h;
+	uint32_t idx = setup_motion_object(&tmp);
+//	printf("MOBJ: %d, %d, (%d), %04X\n", obj->x, obj->y, obj->chasiz, obj->chaptr);
 #if 0
 	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
 
@@ -192,10 +204,12 @@ void SetupObject(const MOBJ *obj)
 	cmdPtr->grsptr = 0;
 	cmdPtr++;
 #endif
+	return idx;
 }
 
-void SetupObjectLine(int x0, int y0, int x1, int y1, int c)
+void SetupObjectLine(int x0, int y0, int x1, int y1, uint32_t c)
 {
+	setup_motion_object_line(x0, y0, x1, y1, c);
 #if 0
 	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
 
@@ -228,9 +242,9 @@ void SetupObjectLineWithMesh(int x0, int y0, int x1, int y1, int c)
 #endif
 }
 
+#if 0
 void SetupObjectFrame(int x0, int y0, int x1, int y1, int c)
 {
-#if 0
 	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
 
 	cmdPtr->ctrl = 0x0005;
@@ -242,8 +256,8 @@ void SetupObjectFrame(int x0, int y0, int x1, int y1, int c)
 	cmdPtr->cx = x1; cmdPtr->cy = y1;
 	cmdPtr->dx = x0; cmdPtr->dy = y1;
 	cmdPtr++;
-#endif
 }
+#endif
 
 void SetupObjectBox(int x0, int y0, int x1, int y1, int c)
 {
@@ -298,6 +312,19 @@ void SetupObjectPolygon(POINT *pt, int c)
 
 void SetupResizeObject(MOBJ *obj, int xs, int ys)
 {
+	MOBJ tmp;
+
+	tmp.mode = obj->mode;
+	tmp.flip = obj->flip | 0x0001;  // resize flag
+	tmp.x = obj->x;
+	tmp.y = obj->y;
+	tmp.h = xs;
+	tmp.v = ys;
+	tmp.color = obj->color;
+	tmp.chaptr = obj->chaptr;
+	tmp.chasiz = obj->chasiz;  // 0x00ff -> obj->v
+	tmp.cx = obj->h;
+	setup_motion_object(&tmp);
 #if 0
 	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
 

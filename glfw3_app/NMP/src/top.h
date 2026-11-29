@@ -11,6 +11,8 @@
 #include <stdint.h>
 #include "saturn.h"
 
+void get_BG_POSITION(int *x, int *y);
+
 void SetupScreenStyle(int type);
 void ClearBackGroundScreen(void);
 
