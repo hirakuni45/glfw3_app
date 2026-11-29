@@ -318,8 +318,8 @@ void SetupResizeObject(MOBJ *obj, int xs, int ys)
 	tmp.flip = obj->flip | 0x0001;  // resize flag
 	tmp.x = obj->x;
 	tmp.y = obj->y;
-	tmp.h = xs;
-	tmp.v = ys;
+	tmp.h = xs + 1;
+	tmp.v = ys + 1;
 	tmp.color = obj->color;
 	tmp.chaptr = obj->chaptr;
 	tmp.chasiz = obj->chasiz;  // 0x00ff -> obj->v

@@ -1,4 +1,13 @@
 ﻿#pragma once
+//=========================================================================//
+/*! @file
+	@brief  Lite(Light) Header / Necronomicon
+	@author 平松邦仁 (hira@rvf-rc45.net)
+	@copyright	Copyright (C) 2026 Kunihito Hiramatsu @n
+				Released under the MIT license @n
+				https://github.com/hirakuni45/glfw3_app/blob/master/LICENSE
+*/
+//=========================================================================//
 #define LIGHT_CLUT_TOP		211
 #define LIGHT_CLUT_END		43
 #define LIGHT_JET1_IDX		44

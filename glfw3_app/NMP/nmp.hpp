@@ -252,6 +252,7 @@ namespace app {
 		{
 			static constexpr uint16_t VDP1_CMD_H_FLIP = 0x0010;
 			static constexpr uint16_t VDP1_CMD_V_FLIP = 0x0020;
+			static constexpr uint16_t EMU_CLIP_Y440	  = 0x0100;
 
 			uint32_t sy = mobj.chasiz & 0xff;  // 元の高さ
 			uint32_t sx = mobj.cx;  // 元の横幅
@@ -293,6 +294,10 @@ namespace app {
 			if((mobj.flip & VDP1_CMD_V_FLIP) != 0) {
 				v_flip = true;
 			}
+			bool clip440y = false;
+			if((mobj.flip & EMU_CLIP_Y440) != 0) {
+				clip440y = true;
+			}
 
 			if(mobj.mode == 0) {
 				dx >>= 1;
@@ -308,7 +313,7 @@ namespace app {
 					dxx <<= 8;
 				}
 				if(y >= 0 && y < fb_height_) {
-					if(y >= 440) continue;
+					if(clip440y && y >= 440) continue;
 				} else {
 					continue;
 				}

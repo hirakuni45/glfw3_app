@@ -152,7 +152,7 @@ const uint8_t *GetResourcePtr(const char *name)
 			src += 4;
 		}
 	}
-	printf("STALL... Can't find resource ID at '%s'.\n", name);
+	printf("GetResourcePtr: Can't find resource ID at '%s'.\n", name);
 	fflush(stdout);
 	//	sprintf(errMsg, "Stop.\nFalse !\nCan't find resource ID at '%s'.\n", name);
 //	LaunchDebugger(errMsg);
@@ -162,5 +162,9 @@ const uint8_t *GetResourcePtr(const char *name)
 const uint8_t *GetResource(const char *name, int no)
 {
 	const uint8_t *src = GetResourcePtr(name);
+	if(src == NULL) {
+		printf("GetResource: NULL\n");
+		return NULL;
+	}
 	return (resImage + TakeMiddle(src + 1 + (no << 2)));
 }

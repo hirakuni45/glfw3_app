@@ -1,4 +1,14 @@
-﻿#define SCORE_STAND_UP	0
+﻿#pragma once
+//=========================================================================//
+/*! @file
+	@brief  Score Header / Necronomicon
+	@author 平松邦仁 (hira@rvf-rc45.net)
+	@copyright	Copyright (C) 2026 Kunihito Hiramatsu @n
+				Released under the MIT license @n
+				https://github.com/hirakuni45/glfw3_app/blob/master/LICENSE
+*/
+//=========================================================================//
+#define SCORE_STAND_UP	0
 #define SCORE_SHOT_COMP	1
 #define SCORE_DROP	2
 #define SCORE_DROP_COMP	3

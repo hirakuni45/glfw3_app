@@ -939,6 +939,9 @@ void MobjBall(int x, int y, int size, int maskno, int no)
 	mobj->y = v - y - wposY - vibrY - (mobj->v >> 1);
 	mobj->color = 0x10;
 
+	// 440 line 移行をクリッピングする
+	mobj->flip |= EMU_CLIP_Y440;
+
 	uint32_t idx = SetupObject(mobj);
 
 //	h = mobj->h >> 1;
