@@ -110,7 +110,7 @@ void InstallCLUT(const uint8_t *ptr, int type)
 		if(clutIdxMOBJ >= 512) return;
 		int j = *ptr++;
 		j++;
-// printf("  clut: %d, %d\n", clutIdxMOBJ, j);
+// printf("  clut VDP1: %d, %d\n", clutIdxMOBJ, j);
 		clutTopMOBJ = clutIdxMOBJ;
 		SetCLUTs(clutIdxMOBJ, j, ptr);
 		if(j <= 16) clutIdxMOBJ += 16;
@@ -120,6 +120,7 @@ void InstallCLUT(const uint8_t *ptr, int type)
 	} else {
 		if(clutIdxBG >= 256) return;
 		int j = *ptr++;
+// printf("  clut VDP2: %d, %d\n", clutIdxMOBJ, j);
 		j++;
 		clutTopBG = clutIdxBG;
 		SetCLUTs(clutIdxBG, j, ptr);
@@ -136,16 +137,25 @@ void InstallMotionObjectDouble(const char *name, ANIME *anm)
 
 void InstallMotionObject(const char *name, ANIME *anm)
 {
-// printf("Inst MOBJ: '%s'\n", name);
+	uint32_t n = mobjPtr - mobjBuff;
+	if(n >= MOBJ_MAX) {
+		printf("MOBJ buffer empty: '%s'\n", name);
+		return;
+	}
+
 	anm->mobj = mobjPtr;
 	anm->anime = anm->speed = 0;
 	if(name == NULL) {
+		printf("InstallMotionObject NULL name\n");
 		anm->mobj = mobjPtr;
 		clutTopMOBJ = clutIdxMOBJ;
 		PresetImageSub(anm->x, anm->y, anm->count);
 		anm->count = 1 << ANIME_POS_SHIFT;
+		anm->mobjNum = 0;
 		return;
 	}
+
+	MOBJ *mobjOrg = mobjPtr;
 	const uint8_t *src = GetResourcePtr(name);
 	int i = 0;
 	uint32_t a;
@@ -165,17 +175,20 @@ void InstallMotionObject(const char *name, ANIME *anm)
 	}
 	if(i == 0) {
 		char res[5];
-		for(int i = 0; i < 4; ++i) res[i] = name[i];
+		for(int j = 0; j < 4; ++j) res[j] = name[j];
 		res[4] = 0;
 		printf("Stop.\nFalse !\nCan't install MOBJs at '%s'.\n", res);
 ///		sprintf(errMsg, "Stop.\nFalse !\nCan't install MOBJs at '%s'.\n", res);
 ///		LaunchDebugger(errMsg);
 	}
 	anm->count = i << ANIME_POS_SHIFT;
+	anm->mobjNum =  mobjPtr - mobjOrg;
 }
 
 uint32_t SetupObject(const MOBJ *obj)
 {
+	if(obj == NULL) return 0;
+
 	MOBJ tmp;
 
 	tmp.mode = obj->mode;
@@ -312,6 +325,9 @@ void SetupObjectPolygon(POINT *pt, int c)
 
 void SetupResizeObject(MOBJ *obj, int xs, int ys)
 {
+	if(obj == NULL) return;
+	if(xs <= 1 || ys <= 1) return;
+
 	MOBJ tmp;
 
 	tmp.mode = obj->mode;
@@ -431,6 +447,7 @@ static void ExtractForVDP1(const uint8_t *image, uint16_t *vdp)
 	int h = TakeShort(image); image += 2;
 	int v = TakeShort(image); image += 2;
 	int p = *image++;
+
 	int cm;
 	if(p <= 4) cm = 1; else cm = 0;
 // printf("EX-VDP1: %d, %d, %d\n", h, v, p);

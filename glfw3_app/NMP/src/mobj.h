@@ -91,6 +91,7 @@ typedef struct {
 	short	anime;
 	short	count;
 	short	x, y;
+	uint32_t	mobjNum;
 } ANIME;
 
 typedef struct {
