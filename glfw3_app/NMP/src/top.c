@@ -75,14 +75,14 @@ static int bg_position_x, bg_position_y;
 
 volatile uint32_t clutTransBit = 0;
 volatile uint32_t clutTransMask = 1;
-volatile unsigned short padLevel[2], padTriggerP[2], padTriggerN[2], padStatus[2];
-volatile unsigned short padOnlyLevel[2], padOnlyTriggerP[2], padOnlyTriggerN[2];
-volatile unsigned short mouseLevel, mouseTriggerP, mouseTriggerN;
-volatile unsigned short analogEna[2], analogX[2], analogY[2], analogL[2], analogR[2];
-volatile short mouseDx, mouseDy, mouseBl, mouseEna;
-volatile short mouseX, mouseY, mouseB, mouseT;
+volatile uint16_t padLevel[2], padTriggerP[2], padTriggerN[2], padStatus[2];
+volatile uint16_t padOnlyLevel[2], padOnlyTriggerP[2], padOnlyTriggerN[2];
+volatile uint16_t mouseLevel, mouseTriggerP, mouseTriggerN;
+volatile uint16_t analogEna[2], analogX[2], analogY[2], analogL[2], analogR[2];
+volatile int16_t mouseDx, mouseDy, mouseBl, mouseEna;
+volatile int16_t mouseX, mouseY, mouseB, mouseT;
 volatile uint32_t vsyncCounter;
-volatile char slaveSync;
+volatile uint16_t slaveSync;
 
 char soundDrive = 0;
 char soundSeq = 0;
@@ -222,33 +222,33 @@ void ClearCLUT(void)
 
 void SetCLUT(int i, int r, int g, int b)
 {
-	if(i>=CLUT_MAX) return;
+	if(i >= CLUT_MAX) return;
+
 	clutBuff[i] = (b << 16) | (g << 8) | r;
 	clutTransBit |= 1 << (i >> 4);
 }
 
 void SetCLUTi(int i, int c)
 {
-	if(i>=CLUT_MAX) return;
+	if(i >= CLUT_MAX) return;
+
 	clutBuff[i] = c;
 	clutTransBit |= 1 << (i >> 4);
 }
 
-void SetCLUTs(int t, int s, const uint8_t *p)
+void SetCLUTs(int t, int s, const uint8_t *src)
 {
-	int	i, j, k, *c, r, g, b;
-
-	j = t + s;
-	k = 0;
-	c = (int *)&clutBuff[t];
-	for(i=t; i<j; ++i)
-	{
-	if(i >= CLUT_MAX) break;
-	r = *p++;
-	g = *p++;
-	b = *p++;
-	*c++ = (b << 16) | (g << 8) | r;
-	k |= 1 << (i >> 4);
+	uint32_t r, g, b;
+	int j = t + s;
+	uint32_t k = 0;
+	uint32_t *dst = &clutBuff[t];
+	for(int i = t; i < j; ++i) {
+		if(i >= CLUT_MAX) break;
+		r = *src++;
+		g = *src++;
+		b = *src++;
+		*dst++ = (b << 16) | (g << 8) | r;
+		k |= 1 << (i >> 4);
 	}
 	clutTransBit |= k;
 }
@@ -557,9 +557,9 @@ void EntryVsync(uint32_t padbits)
 {
 ///	SCL_VblankStart();
 	padLevelMaster = padbits;
-/* Color Luck Up Service */
+/* Color Look Up Service */
 	if(clutTransMask != 0) {
-		int j = 6;
+///		int j = 6;
 		uint32_t b = 1;
 		const uint32_t *clut = &clutBuff[0];
 		uint32_t ofs = 0;
@@ -568,9 +568,9 @@ void EntryVsync(uint32_t padbits)
 ///				SCL_SetColRam(SCL_NBG0, i, i + 16, clut);
 				for(int l = 0; l < 16; ++l) clutHard[ofs + l] = clut[l];
 				clutTransBit ^= b;
-				j--;
+///				j--;
 			}
-			if(j == 0) break;
+///			if(j == 0) break;
 			clut += 16;
 			b += b;
 			ofs += 16;
@@ -591,12 +591,14 @@ void ExitVsync(void)
 ///	ptr = &slaveSync;
 ///	ptr += 0x20000000;
 ///	( *ptr )++;
-///	ServiceAudioCD();
-///	if(volWait!=0 && soundDrive!=0 && soundSeq!=0)
-///	{
-///	volWait--;
-///	if(volWait==0) SND_SetTlVl(15);
-///	}
+	slaveSync++;
+	ServiceAudioCD();
+	if(volWait != 0 && soundDrive != 0 && soundSeq != 0) {
+		volWait--;
+		if(volWait==0) {
+///			SND_SetTlVl(15);
+		}
+	}
 }
 
 void PresetBGposition(int x, int y)

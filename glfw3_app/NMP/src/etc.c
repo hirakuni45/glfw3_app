@@ -406,17 +406,16 @@ void EntrySoundTester(void)
 }
 
 /*----------------------------------------------/
-/						/
-/	Infomation Tester			/
-/						/
+/												/
+/	Infomation Tester							/
+/												/
 /----------------------------------------------*/
+static void LoopInfoTester(void);
+static void ExecInfoTester(void);
+static int infoTask = 0;
+
 void EntryInfoTester(void)
 {
-	int	i, j, k, l, m;
-	MOBJ	*mobj;
-
-	for( ; ; ) {
-
 	ToBlackScreen();
 	ResetMotionObject();
 	ResetBackground();
@@ -427,30 +426,45 @@ void EntryInfoTester(void)
 
 	gamePauseEnable = 1;
 
-	l = 0;
-	while((padOnlyTriggerP[0] & SATURN_PAD_START)==0) {
-		SyncBlanking();
-		OpenMotionObject(0, 0);
+	KillTask(EntryInfoTester);
+	CreateTask(LoopInfoTester);
+}
 
-		MobjStringC(320, 100, "CHOOSE TABLE");
+static void LoopInfoTester(void)
+{
+	SyncBlanking();
 
-		if(padOnlyTriggerP[0] & SATURN_DIR_UP) l++;
-		if(padOnlyTriggerP[0] & SATURN_DIR_DOWN) l--;
-		if(l < 0) l = 0;
-		if(l > 3) l = 3;
-		MobjStringC(320, 300, stringTables[l]);
-		CloseMotionObject();
+	int start = 0;
+	if((padOnlyTriggerP[0] & SATURN_PAD_START) != 0) {
+		start = 1;
+	}
+	OpenMotionObject(0, 0);
+
+	MobjStringC(320, 100, "CHOOSE TABLE");
+
+	if(padOnlyTriggerP[0] & SATURN_DIR_UP) infoTask++;
+	if(padOnlyTriggerP[0] & SATURN_DIR_DOWN) infoTask--;
+	if(infoTask < 0) infoTask = 0;
+	if(infoTask > 3) infoTask = 3;
+	MobjStringC(320, 300, stringTables[infoTask]);
+	CloseMotionObject();
+
+	if(start != 0) {
+		KillTask(LoopInfoTester);
+		if(infoTask == 3) {
+			CreateTask(EntryMainMenu);
+			return;
+		} else {
+			CreateTask(ExecInfoTester);
 		}
+	}
+}
 
-	if(l==3) {
-		KillTask(EntryInfoTester);
-		CreateTask(EntryMainMenu);
-		return;
-		}
-
-	if(l==0) LaunchResource("ARKHAM.RES");
-	else if(l==1) LaunchResource("BLOODY.RES");
-	else if(l==2) LaunchResource("DLANDS.RES");
+static void ExecInfoTester(void)
+{
+	if(infoTask == 0) LaunchResource("ARKHAM.RES");
+	else if(infoTask == 1) LaunchResource("BLOODY.RES");
+	else if(infoTask == 2) LaunchResource("DLANDS.RES");
 
 	ToBlackScreen();
 	ResetMotionObject();
@@ -465,30 +479,31 @@ void EntryInfoTester(void)
 	Install16ColorObject(&info2Anime);
 
 	InstallSlaveFunction(ServiceSlave);
-	InitInfomations(l);
+	InitInfomations(infoTask);
 
 	CreateInfoScore(scoreTest);
-	k = m = 0;
-	while((padOnlyTriggerP[0] & SATURN_PAD_START)==0) {
-	SyncBlanking();
-	OpenMotionObject(0, 0);
 
-	if(padOnlyTriggerP[0] & SATURN_DIR_UP) k++;
-	if(padOnlyTriggerP[0] & SATURN_DIR_DOWN) k--;
-	if(k < 0) k = 0;
-	if(k > infoAnimeMax) k = infoAnimeMax;
-	if(padOnlyTriggerP[0] & SATURN_PAD_A) SetInfomations(k, 0);
-	MobjDecimal(320, 360, k);
+	int	k = 0;
+	int m = 0;
+	while((padOnlyTriggerP[0] & SATURN_PAD_START) == 0) {
+		SyncBlanking();
+		OpenMotionObject(0, 0);
 
-	ServiceInfomations();
+		if(padOnlyTriggerP[0] & SATURN_DIR_UP) k++;
+		if(padOnlyTriggerP[0] & SATURN_DIR_DOWN) k--;
+		if(k < 0) k = 0;
+		if(k > infoAnimeMax) k = infoAnimeMax;
+		if(padOnlyTriggerP[0] & SATURN_PAD_A) SetInfomations(k, 0);
+		MobjDecimal(320, 360, k);
 
-	CloseMotionObject();
-	m++;
-	infoNumber = m / tvFrame;
-	if(m >= (tvFrame * 99)) m = 0;
-		}
-	LaunchResource("MENU.RES");
+		ServiceInfomations();
+
+		CloseMotionObject();
+		m++;
+		infoNumber = m / tvFrame;
+		if(m >= (tvFrame * 99)) m = 0;
 	}
+	LaunchResource("MENU.RES");
 }
 
 /*----------------------------------------------/
@@ -498,24 +513,22 @@ void EntryInfoTester(void)
 /----------------------------------------------*/
 void InitNECRONOMICON(void)
 {
-	int	i, j, k;
-	char	base[12];
-	const char *nam;
-
 	InitConstScore();
+
 	optionMenuPad[OPTION_NO_PLAYER] = 0;
 	optionMenuPad[OPTION_NO_CONTROLLER] = 0;
 	optionMenuPad[OPTION_NO_ARROW] = 1;
 	optionMenuPad[OPTION_NO_BGM] = 1;
 	optionMenuPad[OPTION_NO_REALMS_COMP] = 0;
 
-	for(j=0; j<3; ++j) {
-	PresetScore(base, scoreConst[SCORE_ARK_BASE + j + j]);
-	nam = initialScoreNameTables;
-	for(i=0; i<8; ++i) {
-		PresetScore(&necroPad[j].topScore[i * 12], base);
-		AddScore(base, scoreConst[SCORE_ARK_BASE + j + j + 1]);
-		for(k=0; k<3; ++k) necroPad[j].topName[i * 3 + k] = *nam++;
+	char base[12];
+	for(int j = 0; j < 3; ++j) {
+		PresetScore(base, scoreConst[SCORE_ARK_BASE + j + j]);
+		const char *nam = initialScoreNameTables;
+		for(int i = 0; i < 8; ++i) {
+			PresetScore(&necroPad[j].topScore[i * 12], base);
+			AddScore(base, scoreConst[SCORE_ARK_BASE + j + j + 1]);
+			for(int k = 0; k < 3; ++k) necroPad[j].topName[i * 3 + k] = *nam++;
 		}
 	}
 }
@@ -531,7 +544,9 @@ void EntryOptions(void)
 	InstallMotionObject("OPTF", &fontAnime);
 	clutTransMask = 1;
 
-	for(int i = 0; i < 16; ++i) clutSave[i] = clutBuff[256 + i];
+	for(int i = 0; i < 16; ++i) {
+		clutSave[i] = clutBuff[256 + i];
+	}
 
 	optionMenuPos = 0;
 	brightTimer = 0;
@@ -576,16 +591,14 @@ void MainOptions(void)
 
 static void ServiceOptions(void)
 {
-	int	i, j, k, l, m, n;
-
-	i = optionMenuPos;
+	int i = optionMenuPos;
 	if(manTrigger & SATURN_DIR_UP) optionMenuPos--;
 	if(manTrigger & SATURN_DIR_DOWN) optionMenuPos++;
-	if(i!=optionMenuPos) RingSfx(SFX_PSYCHO_SAVE);
+	if(i != optionMenuPos) RingSfx(SFX_PSYCHO_SAVE);
 
 	if(optionMenuPos < 0) optionMenuPos = 0;
 	if(optionMenuPos > 5) optionMenuPos = 5;
-	j = SATURN_PAD_ABCXYZ | SATURN_DIR_RIGHT;
+	int j = SATURN_PAD_ABCXYZ | SATURN_DIR_RIGHT;
 	j |= SATURN_DIR_LEFT;
 	if(manTrigger & j) {
 	if(optionMenuPos < 4) RingSfx(SFX_FLIPPER);
@@ -599,23 +612,24 @@ static void ServiceOptions(void)
 
 	OpenMotionObject(0, 0);
 
-	for(i=0; i<6; ++i) {
-	j = optionMenuTables[i * 4];
-	k = optionMenuTables[i * 4 + 1];
-	if(i==optionMenuPos) l = 16; else l = 0;
-	MobjOptionsText(j, k - 12, optionMenuTextTables[i], l);
-	if(i < 4) {
-		j = optionMenuTables[i * 4 + 2];
-		k = optionMenuTables[i * 4 + 3];
-		m = optionMenuIndex[12 + optionMenuPad[i] + i * 4];
-		MobjOptionsText(j, k - 12, optionMenuTextTables[m], 0);
+	for(int i = 0; i < 6; ++i) {
+		int j = optionMenuTables[i * 4];
+		int k = optionMenuTables[i * 4 + 1];
+		int l;
+		if(i == optionMenuPos) l = 16; else l = 0;
+		MobjOptionsText(j, k - 12, optionMenuTextTables[i], l);
+		if(i < 4) {
+			j = optionMenuTables[i * 4 + 2];
+			k = optionMenuTables[i * 4 + 3];
+			int m = optionMenuIndex[12 + optionMenuPad[i] + i * 4];
+			MobjOptionsText(j, k - 12, optionMenuTextTables[m], 0);
 		}
-	if(i==1) {
-		for(m=0; m<4; ++m) {
-		j = optionTypeTables[m + m];
-		k = optionTypeTables[m + m + 1];
-		n = optionMenuIndex[optionMenuPad[1] * 4 + m];
-		MobjOptionsText(j, k - 12, optionMenuTextTables[n], 0);
+		if(i == 1) {
+			for(int m = 0; m < 4; ++m) {
+				j = optionTypeTables[m + m];
+				k = optionTypeTables[m + m + 1];
+				int n = optionMenuIndex[optionMenuPad[1] * 4 + m];
+				MobjOptionsText(j, k - 12, optionMenuTextTables[n], 0);
 			}
 		}
 	}
@@ -626,34 +640,32 @@ static void ServiceOptions(void)
 
 static void MobjOptionsText(int x, int y, const char *t, int p)
 {
-	int	s, m, n, c;
-	MOBJ	*mobj;
-
-	s = TakeOptionTextSize(t);
+	int	m, c;
+	int s = TakeOptionTextSize(t);
 	x -= s >> 1;
-	n = *t;
+	int n = *t;
 	while((m = *t++)!=0) {
-	if(m >= 'a' && m <= 'z') m -= 0x20;
-	if(m >= '0' && m <= '9') c = m - '0' + 26;
-	else if(m >= 'A' && m <= 'Z') c = m - 'A';
-	else if(m == 0x20) c = 26 + 10;
+		if(m >= 'a' && m <= 'z') m -= 0x20;
+		if(m >= '0' && m <= '9') c = m - '0' + 26;
+		else if(m >= 'A' && m <= 'Z') c = m - 'A';
+		else if(m == 0x20) c = 26 + 10;
 
-	if(n=='A' && m=='Y') x -= 3;
-	else if(n=='A' && m=='T') x -= 3;
-	else if(n=='R' && m=='O') x -= 1;
-	else if(n=='K' && m=='G') x -= 2;
+		if(n=='A' && m=='Y') x -= 3;
+		else if(n=='A' && m=='T') x -= 3;
+		else if(n=='R' && m=='O') x -= 1;
+		else if(n=='K' && m=='G') x -= 2;
 
-	if(c < 36) {
-		mobj = fontAnime.mobj + c;
-		mobj->x = x;
-		mobj->y = y;
-		mobj->color = p;
-		SetupObject(mobj);
-		x += optionFontSizeTables[c];
+		if(c < 36) {
+			MOBJ *mobj = fontAnime.mobj + c;
+			mobj->x = x;
+			mobj->y = y;
+			mobj->color = p;
+			SetupObject(mobj);
+			x += optionFontSizeTables[c];
 		}
-	else x += 3;
-	x += 1;
-	n = m;
+		else x += 3;
+		x += 1;
+		n = m;
 	}
 }
 

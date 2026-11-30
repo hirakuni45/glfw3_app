@@ -2957,18 +2957,21 @@ void MobjDecimal(int x, int y, int n)
 
 void MobjInfo(int x, int y, int no, int sx, int sy)
 {
-	int	h, v, ox, oy, f;
-	MOBJ	*mobj;
-
 	if(sx == 0 || sy == 0) return;
 
-	ox = infoOfsX;
-	oy = infoOfsY;
+	if(no < 0 || infoAnime.mobjNum <= no) {
+		printf("Too matxh MOBJ no: 'MobjInfo' %d\n", no);
+		return;
+	}
+
+	int ox = infoOfsX;
+	int oy = infoOfsY;
+	int	f;
 	if(ox | oy) f = 1; else f = 0;
 
-	mobj = infoAnime.mobj + no;
-	h = mobj->h;
-	v = mobj->v;
+	MOBJ *mobj = infoAnime.mobj + no;
+	int h = mobj->h;
+	int v = mobj->v;
 	h *= sx; h >>= 8;
 	v *= sy; v >>= 8;
 	if(f) {
@@ -2981,21 +2984,18 @@ void MobjInfo(int x, int y, int no, int sx, int sy)
 		mobj->y = y - (v / 2);
 	}
 	mobj->color = 0;
-	SetupResizeObject(mobj, h-1, v-1);
+	SetupResizeObject(mobj, h - 1, v - 1);
 }
 
 void MobjArrow(int idx)
 {
-	int	x, y;
-	MOBJ	*mobj;
-
 	if(optionMenuPad[OPTION_NO_ARROW]==0) return;
 
 	idx += idx;
-	x = infoArrowTables[idx];
+	int x = infoArrowTables[idx];
 	idx++;
-	y = infoArrowTables[idx];
-	mobj = infoAnime.mobj + INFO_NO_ARROW;
+	int y = infoArrowTables[idx];
+	MOBJ *mobj = infoAnime.mobj + INFO_NO_ARROW;
 	mobj->x = x - 16;
 	mobj->y = y - 43;
 	mobj->color = 0;
@@ -3004,21 +3004,22 @@ void MobjArrow(int idx)
 
 void MobjInfoSlash(int x, int y, int no)
 {
-	int	i;
-	MOBJ	*mobj;
-	short	a, b;
+	if(no < 0 || infoAnime.mobjNum <= no) {
+		printf("Too matxh MOBJ no: 'MobjInfoSlash' %d\n", no);
+		return;
+	}
 
-	mobj = infoAnime.mobj + no;
+	MOBJ *mobj = infoAnime.mobj + no;
 	mobj->x = x - 512 / 2;
 	mobj->y = y - 192 / 2;
 	mobj->color = 0;
-	a = mobj->chaptr;
-	b = mobj->chasiz;
+	uint16_t a = mobj->chaptr;
+	uint16_t b = mobj->chasiz;
 	mobj->chasiz = (b & 0xff00) | 1;
-	for(i=0; i<96; ++i) {
-	if(slashFlag[i]) SetupResizeObject(mobj, 512-1, 2-1);
-	mobj->y += 2;
-	mobj->chaptr += 16;
+	for(int i = 0; i < 96; ++i) {
+		if(slashFlag[i]) SetupResizeObject(mobj, 512 - 1, 2 - 1);
+		mobj->y += 2;
+		mobj->chaptr += 16;
 	}
 	mobj->chaptr = a;
 	mobj->chasiz = b;
@@ -3026,20 +3027,25 @@ void MobjInfoSlash(int x, int y, int no)
 
 int MobjInfoText(int x, int y, int s, int c)
 {
-	int	o, h, v;
-	MOBJ	*mobj;
+	int	o;
 
 	if(s > 2) o = 2 * 40;
 	else o = s * 40;
-	mobj = ifonAnime.mobj + c + o;
+	int no = c + o;
+	if(no < 0 || ifonAnime.mobjNum <= no) {
+		printf("Too matxh MOBJ no: 'MobjInfoText' %d\n", no);
+		return infoFontSizeTables[0];
+	}
+
+	MOBJ *mobj = ifonAnime.mobj + c + o;
 	o = s * 61;
 	mobj->x = x;
 	mobj->y = y;
-	h = mobj->h;
+	uint16_t h = mobj->h;
 	h += h;
-	v = mobj->v;
+	uint16_t v = mobj->v;
 	v += v;
-	SetupResizeObject(mobj, h-1, v-1);
+	SetupResizeObject(mobj, h - 1, v - 1);
 	return infoFontSizeTables[c + o] * 2;
 }
 
@@ -3162,10 +3168,9 @@ int InfoTextCode(int c)
 
 void MobjInfoScore(int x, int y, int s, const char *t)
 {
-	int	i;
 	char	buf[12];
 
-	for(i=0; i<12; ++i) buf[i] = t[i] + 30;
+	for(int i = 0; i < 12; ++i) buf[i] = t[i] + 30;
 	MobjInfoTexts(x, y, s, buf);
 }
 
@@ -3240,165 +3245,169 @@ char *CreateInfoScores(char *scr, const char *ptr)
 
 void InitInfomations(int no)
 {
-	int	i;
-
 	tableNo = no;
 
 	InitMultiInfo();
 
 	infoNo = -1;
 	infoAnimePtr = NULL;
-	for(i=0; i<8; ++i) infoAnimeNo[i] = -1;
+	for(int i = 0; i < 8; ++i) infoAnimeNo[i] = -1;
 	infoPriority = 0;
 	infoCount = 0;
 	infoTextNo = 0;
-	for(i=0; i<8; ++i) infoText[i] = NULL;
+	for(int i = 0; i < 8; ++i) infoText[i] = NULL;
 
-	i = 0;
-	while(infoAnimeTables[i]!=NULL) i++;
+	int i = 0;
+	while(infoAnimeTables[i] != NULL) i++;
 	infoAnimeMax = i;
 }
 
 void ServiceInfomations(void)
 {
-	int	i, j, k, c;
-	const char *ptr;
-
 	ServiceMultiInfo();
 
-	ptr = infoAnimePtr;
+	const char *ptr = infoAnimePtr;
 	if(ptr==NULL) return;
 
-	while((c = *ptr++)!=INFO_ANIME_END && c!=INFO_FRAME_END) {
-	if(c < 0) {
-	if(c==INFO_TEXT_POWER1) {
-		if((infoCount & 7) < 5 && infoValue==0) ;
-		else	MobjInfoTexts(infoTopX-170, infoTopY, 2, infoText[0]);
-		}
-	else if(c==INFO_TEXT_POWER2) {
-		if((infoCount & 7) < 5 && infoValue!=0) ;
-		else	MobjInfoTexts(infoTopX+170, infoTopY, 2, infoText[1]);
-		}
-	else if(c==INFO_SET_ADDRESS) infoAnimeAddress = infoAnimePtr;
-	else if(c==INFO_JUMP_ADDRESS) ptr = infoAnimePtr = infoAnimeAddress;
-	else if(c==INFO_SET_STYLE) {
-		infoTask = *(unsigned char *)ptr++;
-		infoAnimePtr = ptr;
-		}
-	else if(c==INFO_SET_FRAME_RATE) {
-		infoRate = *(unsigned char *)ptr++;
-		infoAnimePtr = ptr;
-		}
-	else if(c==INFO_SET_VALUE) infoValue = *ptr++;
-	else if(c==INFO_SET_SPEED) infoResizeRate = *ptr++;
-	else if(c==INFO_SET_ANIME) {
-		j = *ptr++;
-		infoAnimeNo[j & 7] = *ptr++;
-		}
-	else if(c==INFO_PLAY_ANIME) {
-		j = *(unsigned char *)ptr++;
-		j = infoAnimeNo[j & 7];
-		if(j >= 0) EffectInfomations(j);
-		}
-	else if(c==INFO_TEXT_POWER) {
-		MobjInfoTexts(infoTopX, infoTopY, 1, infoText[infoTextNo]);
-		}
-	else if(c==INFO_STRINGS) {
-		j = *ptr++;
-		MobjInfoTexts(infoTopX+infoOfsX, infoTopY+infoOfsY,
-						j, infoText[infoTextNo]);
-		}
-	else if(c==INFO_4COLORS) {
-		MobjInfo2(infoTopX, infoTopY, 512, 512);
-		if(slaveTaskNo <= 19) slaveTaskNo = ( *ptr + 3 );
-		ptr++;
-		}
-	else if(c==INFO_DIAG_TEXT) {
-		i = *(unsigned char *)ptr++;
-		MobjInfoTexts(infoTopX-13*2, infoTopY-23*2, 2, diagTextTables[i]);
-		}
-	else if(c==INFO_MAIN_TEXT) {
-		i = *(unsigned char *)ptr++;
-		MobjInfoTexts(infoTopX-13*2, infoTopY-23*2, 1, diagTextTables[i]);
-		}
-	else if(c==INFO_OFFSET) {
-		infoOfsX = *ptr++;
-		infoOfsY = *ptr++;
-		}
-	else if(c==INFO_DIAG_MODE) {
-		infoTopX = INFO_DIAG_POS_X;
-		infoTopY = INFO_DIAG_POS_Y;
-		}
-	else if(c==INFO_DIAG_NUMBER) {
-		MobjInfo(infoTopX+12*2, infoTopY+46*2, INFO_NO_SIDE_PARTS, 512, 512);
-		i = 0;
-		j = infoTimer / 10;
-		if(j) infoNumberTab[i++] = j + 0x30;
-		infoNumberTab[i++] = (infoTimer % 10) + 0x30;
-		infoNumberTab[i] = 0;
-		MobjInfoTexts(infoTopX+11*2, infoTopY+47*2, 2, infoNumberTab);
-		}
-	else if(c==INFO_CHANGE_TEXTS) {
-		infoTextNo = *(unsigned char *)ptr++;
-		}
-	else if(c==INFO_4COLORS2) {
-		MobjInfo2(infoTopX, infoTopY, 512, 512);
-		}
-	else if(c==INFO_SET_ARROW) {
-		i = *(char *)(ptr + tableNo);
-		ptr += 3;
-		if(i >= 0) MobjArrow(i);
-		}
-	else if(c==INFO_PLAYER_NUMBER) {
-		if((infoCount & 15) < 6 && infoValue==0) ;
-		else MobjInfoTexts(infoTopX + 84 * 2, infoTopY,
-					1, playerNoTables[playerNo]);
-		}
-	else if(c==INFO_NAME_ENTRY) {
-		j = 40 * 2;
-		for(i=0; i<3; ++i) {
-		if(nameTextPos==i && (infoCount & 15) < 6) c = 1; else c = 0;
-		if(i < nameTextPos || c!=0) {
-				c = InfoTextCode(nameText[i]);
-				MobjInfoText(infoTopX + j, infoTopY - 44, 0, c);
+	int	i, j;
+	char c;
+	while((c = *ptr++) != INFO_ANIME_END && c != INFO_FRAME_END) {
+		switch(c) {
+		case INFO_TEXT_POWER1:
+			if((infoCount & 7) < 5 && infoValue==0) ;
+			else MobjInfoTexts(infoTopX-170, infoTopY, 2, infoText[0]);
+			break;
+		case INFO_TEXT_POWER2:
+			if((infoCount & 7) < 5 && infoValue!=0) ;
+			else MobjInfoTexts(infoTopX+170, infoTopY, 2, infoText[1]);
+			break;
+		case INFO_SET_ADDRESS:
+			infoAnimeAddress = infoAnimePtr;
+			break;
+		case INFO_JUMP_ADDRESS:
+			ptr = infoAnimePtr = infoAnimeAddress;
+			break;
+		case INFO_SET_STYLE:
+			infoTask = *(unsigned char *)ptr++;
+			infoAnimePtr = ptr;
+			break;
+		case INFO_SET_FRAME_RATE:
+			infoRate = *(unsigned char *)ptr++;
+			infoAnimePtr = ptr;
+			break;
+		case INFO_SET_VALUE:
+			infoValue = *ptr++;
+			break;
+		case INFO_SET_SPEED:
+			infoResizeRate = *ptr++;
+			break;
+		case INFO_SET_ANIME:
+			j = *ptr++;
+			infoAnimeNo[j & 7] = *ptr++;
+			break;
+		case INFO_PLAY_ANIME:
+			j = *(unsigned char *)ptr++;
+			j = infoAnimeNo[j & 7];
+			if(j >= 0) EffectInfomations(j);
+			break;
+		case INFO_TEXT_POWER:
+			MobjInfoTexts(infoTopX, infoTopY, 1, infoText[infoTextNo]);
+			break;
+		case INFO_STRINGS:
+			j = *ptr++;
+			MobjInfoTexts(infoTopX+infoOfsX, infoTopY+infoOfsY, j, infoText[infoTextNo]);
+			break;
+		case INFO_4COLORS:
+			MobjInfo2(infoTopX, infoTopY, 512, 512);
+			if(slaveTaskNo <= 19) slaveTaskNo = ( *ptr + 3 );
+			ptr++;
+			break;
+		case INFO_DIAG_TEXT:
+			i = *(unsigned char *)ptr++;
+			MobjInfoTexts(infoTopX-13*2, infoTopY-23*2, 2, diagTextTables[i]);
+			break;
+		case INFO_MAIN_TEXT:
+			i = *(unsigned char *)ptr++;
+			MobjInfoTexts(infoTopX-13*2, infoTopY-23*2, 1, diagTextTables[i]);
+			break;
+		case INFO_OFFSET:
+			infoOfsX = *ptr++;
+			infoOfsY = *ptr++;
+			break;
+		case INFO_DIAG_MODE:
+			infoTopX = INFO_DIAG_POS_X;
+			infoTopY = INFO_DIAG_POS_Y;
+			break;
+		case INFO_DIAG_NUMBER:
+			MobjInfo(infoTopX+12*2, infoTopY+46*2, INFO_NO_SIDE_PARTS, 512, 512);
+			i = 0;
+			j = infoTimer / 10;
+			if(j) infoNumberTab[i++] = j + 0x30;
+			infoNumberTab[i++] = (infoTimer % 10) + 0x30;
+			infoNumberTab[i] = 0;
+			MobjInfoTexts(infoTopX+11*2, infoTopY+47*2, 2, infoNumberTab);
+			break;
+		case INFO_CHANGE_TEXTS:
+			infoTextNo = *(unsigned char *)ptr++;
+			break;
+		case INFO_4COLORS2:
+			MobjInfo2(infoTopX, infoTopY, 512, 512);
+			break;
+		case INFO_SET_ARROW:
+			i = *(ptr + tableNo);
+			ptr += 3;
+			if(i >= 0) MobjArrow(i);
+			break;
+		case INFO_PLAYER_NUMBER:
+			if((infoCount & 15) < 6 && infoValue==0) ;
+			else MobjInfoTexts(infoTopX + 84 * 2, infoTopY, 1, playerNoTables[playerNo]);
+			break;
+		case INFO_NAME_ENTRY:
+			j = 40 * 2;
+			for(int i = 0; i < 3; ++i) {
+				if(nameTextPos==i && (infoCount & 15) < 6) c = 1; else c = 0;
+				if(i < nameTextPos || c!=0) {
+					c = InfoTextCode(nameText[i]);
+					MobjInfoText(infoTopX + j, infoTopY - 44, 0, c);
 				}
-			j += infoFontSizeTables[c] * 2;
+				j += infoFontSizeTables[c] * 2;
 			}
+			break;
+		case INFO_TILT_MESSAGE:
+			if((infoCount & 15) < 6) ;
+			else MobjInfoTexts(infoTopX, infoTopY, 0, "T I L T");
+			break;
+		default:
+			EffectInfomations(c);
+			break;
 		}
-	else if(c==INFO_TILT_MESSAGE) {
-		if((infoCount & 15) < 6) ;
-		else MobjInfoTexts(infoTopX, infoTopY, 0, "T I L T");
-		}   
 	}
-	else EffectInfomations(c);
-	}
-	if(c==INFO_ANIME_END) {
-	infoAnimePtr = NULL;
-	infoPriority = 0;
-	infoNo = -1;
-	}
-	else if(c==INFO_FRAME_END) {
-	if(infoRate==0) ;
-	else if(infoTime >= infoRate) {
-		infoAnimePtr = ptr;
-		infoTime = 0;
+	if(c == INFO_ANIME_END) {
+		infoAnimePtr = NULL;
+		infoPriority = 0;
+		infoNo = -1;
+	} else if(c==INFO_FRAME_END) {
+		if(infoRate==0) {
+
+		} else if(infoTime >= infoRate) {
+			infoAnimePtr = ptr;
+			infoTime = 0;
+		} else if(infoPause) {
+			infoTime++;
 		}
-	else if(infoPause) infoTime++;
 	}
 	if(infoPause) infoCount++;
 }
 
 void EffectInfomations(int no)
 {
-	int	i, j;
-
 	switch(infoTask)
 	{
 	case INFO_STYLE_NORMAL:
 		MobjInfo(infoTopX, infoTopY, no, 512, 512);
 		break;
 	case INFO_STYLE_SLASH_IN:
-		for(i=0; i<96; ++i) slashFlag[i] = 0;
+		for(int i = 0; i < 96; ++i) slashFlag[i] = 0;
 		infoTask++;
 		break;
 	case (INFO_STYLE_SLASH_IN + 1):
@@ -3408,7 +3417,7 @@ void EffectInfomations(int no)
 		MobjInfoSlash(infoTopX, infoTopY, no);
 		break;
 	case INFO_STYLE_SLASH_OUT:
-		for(i=0; i<96; ++i) slashFlag[i] = 1;
+		for(int i = 0; i < 96; ++i) slashFlag[i] = 1;
 		MobjInfoSlash(infoTopX, infoTopY, no);
 		infoTask++;
 		break;
@@ -3462,6 +3471,7 @@ void EffectInfomations(int no)
 void SetInfomations(int no, int pri)
 {
 	if(no >= infoAnimeMax) return;
+
 	if(pri < 0) infoPriority = 0;
 	else if(infoPriority > pri) return;
 	infoPriority = pri;
@@ -3480,20 +3490,20 @@ void SetInfomations(int no, int pri)
 
 void CreateSlashFlag(int f)
 {
-	int	i, j;
-	char	tag[96];
+	char tag[96];
 
-	j = 0;
-	for(i=0; i<96; ++i) {
-	if(slashFlag[i]==f) { tag[j] = i; j++; }
+	int j = 0;
+	for(int i = 0; i < 96; ++i) {
+		if(slashFlag[i] == f) { tag[j] = i; j++; }
 	}
 	if(j == 0) return;
-	i = (unsigned int)Rand() % j;
+
+	unsigned int i = (unsigned int)Rand() % j;
 	slashFlag[tag[i]] = f ^ 1;
 }
 
 /*------------------------------------------------------/
-/	Diffarential Anime				/
+/	Diffarential Anime									/
 /------------------------------------------------------*/
 void InitDiffAnime(int x, int y, const uint8_t *ptr)
 {
@@ -3528,8 +3538,7 @@ void InitDiffAnime(int x, int y, const uint8_t *ptr)
 	difAnimeOffset = 1024 - difAnimeWidth;
 	difAnimeFrame = 5;
 	difAnimeCount = 0;
-	difAnimeStorePtr = (char *)(get_VDP2_VRAM_TOP()
-		+ (difAnimePosY * 1024) + difAnimePosX);
+	difAnimeStorePtr = (char *)(get_VDP2_VRAM_TOP() + (difAnimePosY * 1024) + difAnimePosX);
 }
 
 static int ServiceDiffAnime(void)
@@ -3587,22 +3596,25 @@ static int ServiceDiffAnime(void)
 
 void ServiceSlave(void)
 {
-	int	i, j, k, l, *p;
+	int	k, *p;
 	const char *ptr;
 	unsigned short	*dst;
 
 ///	for( ; ; )
 ///	{
 ///	i = GetCashThruShort((char *)&slaveTaskNo);
-	i = slaveTaskNo;
-	l = i;
+	int i = slaveTaskNo;
+	int l = i;
+	uint16_t j;
 	switch(i)
 	{
 	case 0:
 ///		j = GetCashThruChar(&slaveSync);
 		j = slaveSync;
 ///		while(j == GetCashThruChar(&slaveSync)) ;
-		while(j == slaveSync) ;
+		while(j == slaveSync) {
+			return;
+		}
 		break;
 	case 1:
 	case 24:
@@ -3617,23 +3629,24 @@ void ServiceSlave(void)
 		InitDiffAnime(434, 22, GetResource("MOVI", 0));
 		difAnimePtr = difAnimeDrm0;
 movieFrd:
-	j = 1;
-	while(j) {
-///		k = GetCashThruShort((char *)&slaveTaskNo);
-		k = slaveTaskNo;
-///		j = GetCashThruChar(&slaveSync);
-		j = slaveSync;
-///		while(j == GetCashThruChar(&slaveSync)) ; 
-		while(j == slaveSync) ; 
-///		while((GetCashThruChar(&infoPause))==0) ; 
-		while(infoPause==0) ; 
-		j = ServiceDiffAnime();
+		j = 1;
+		while(j != 0) {
+///			k = GetCashThruShort((char *)&slaveTaskNo);
+			k = slaveTaskNo;
+///			j = GetCashThruChar(&slaveSync);
+			j = slaveSync;
+///			while(j == GetCashThruChar(&slaveSync)) ; 
+			while(j == slaveSync) ; 
+///			while((GetCashThruChar(&infoPause))==0) ; 
+			while(infoPause == 0) ; 
+			j = ServiceDiffAnime();
 		}
 ///		k = GetCashThruShort((char *)&slaveTaskNo);
 		k = slaveTaskNo;
 		if(k!=l) goto slaveEscape;
 		slaveTaskNo = 0;
 		break;
+
 	case 2:
 	case 25:
 		InitDiffAnime(195, 0, GetResource("MOVI", 0));
@@ -3647,22 +3660,22 @@ movieFrd:
 		InitDiffAnime(434, 22, GetResource("MOVI", 0));
 		difAnimePtr = difAnimeDrm1;
 movieBkd:
-	j = 1;
-	while(j) {
-///		k = GetCashThruShort((char *)&slaveTaskNo);
-		k = slaveTaskNo;
-/*		if(k!=l) goto slaveEscape;	*/
-///		j = GetCashThruChar(&slaveSync);
-		j = slaveSync;
-///		while(j == GetCashThruChar(&slaveSync)) ; 
-		while(j == slaveSync) ; 
-///		while((GetCashThruChar(&infoPause))==0) ; 
-		while(infoPause == 0) ; 
-		j = ServiceDiffAnime();
+		j = 1;
+		while(j) {
+///			k = GetCashThruShort((char *)&slaveTaskNo);
+			k = slaveTaskNo;
+/*			if(k!=l) goto slaveEscape;	*/
+///			j = GetCashThruChar(&slaveSync);
+			j = slaveSync;
+///			while(j == GetCashThruChar(&slaveSync)) ; 
+			while(j == slaveSync) ; 
+///			while((GetCashThruChar(&infoPause))==0) ; 
+			while(infoPause == 0) ; 
+			j = ServiceDiffAnime();
 		}
 ///		k = GetCashThruShort((char *)&slaveTaskNo);
 		k = slaveTaskNo;
-		if(k!=l) goto slaveEscape;
+		if(k != l) goto slaveEscape;
 		slaveTaskNo = 0;
 		break;
 	case 3:
@@ -3683,12 +3696,14 @@ movieBkd:
 	case 18:
 	case 19:
 		dst = color4Address;
-		for(j=0; j<((256*96)>>2); ++j) *dst++ = 0;
+		for(int j = 0; j < ((256*96) >> 2); ++j) {
+			*dst++ = 0;
+		}
 
 		ptr = anime4Ctables[i - 3];
 		while((i = *ptr++) != -1) {
 			p = (int *)GetResource("IF04", i);
-			for(i = 0; i < 4; ++i) {
+			for(int i = 0; i < 4; ++i) {
 ///				j = GetCashThruChar(&slaveSync);
 				j = slaveSync;
 ///				while(j == GetCashThruChar(&slaveSync)) ; 
@@ -3696,12 +3711,14 @@ movieBkd:
 				while(infoPause == 0) ; 
 ///				k = GetCashThruShort((char *)&slaveTaskNo);
 				k = slaveTaskNo;
-				if(k>=0 && k!=l) goto slaveEscape;
+				if(k >= 0 && k != l) goto slaveEscape;
 			}
 			ExtractBitFrame(p);
 		}
 		dst = color4Address;
-		for(j = 0; j < ((256 * 96) >> 2); ++j) *dst++ = 0;
+		for(int j = 0; j < ((256 * 96) >> 2); ++j) {
+			*dst++ = 0;
+		}
 
 ///		k = GetCashThruShort((char *)&slaveTaskNo);
 		k = slaveTaskNo;
@@ -3718,69 +3735,95 @@ slaveEscape:
 
 void ExtractBitFrame(int *in)
 {
-	int	i, f;
-	unsigned int	a, b;
-	unsigned char	idx[4], *ptr, c, d;
-	unsigned short	*dst;
-	unsigned int	*dst2;
-	MOBJ	*mobj;
+	uint8_t *ptr = (uint8_t *)in;
+	MOBJ *mobj = info2Anime.mobj;
+	uint16_t *dst = (uint16_t *)get_VDP1_VRAM_TOP();
+	dst += mobj->chaptr << 2;
 
-	ptr = (unsigned char *)in;
-	mobj = info2Anime.mobj;
-	dst = (unsigned short *)get_VDP1_VRAM_TOP();
-	dst += ((unsigned short)mobj->chaptr) << 2;
-
-	dst2 = (unsigned int *)dst;
+	uint32_t *dst2 = (uint32_t *)dst;
 
 	ptr += 5;
-	f = *ptr++;
+	uint8_t f = *ptr++;
 	ptr += 2;
+	uint8_t	idx[4];
 	idx[0] = *ptr++;
 	idx[1] = *ptr++;
 	idx[2] = *ptr++;
 	idx[3] = *ptr++;
 
-	c = *ptr++;	/* OP Code 1 */
+	uint8_t c = *ptr++;	/* OP Code 1 */
 	ptr += 3;
 
 	if(f > 2) {
-	d = 0;
-	for(i=0; i<(256 * 96 / 4); ++i) {
-	if(d==0) a = *ptr++;
-	if(a==c) { a = *ptr++; d = *ptr++; }
-		if(d) d--;
-		b  = idx[(a >> 6) & 3];
-		b <<= 4;
-		b |= idx[(a >> 4) & 3];
-		b <<= 4;
-		b |= idx[(a >> 2) & 3];
-		b <<= 4;
-		b |= idx[a & 3];
-		*dst++ = b;
+		uint8_t d = 0;
+		uint8_t a = 0;
+		for(int i = 0; i < (256 * 96 / 4); ++i) {
+			if(d == 0) a = *ptr++;
+			if(a == c) { a = *ptr++; d = *ptr++; }
+			if(d) d--;
+			uint8_t b;
+// big endian -> little endian
+#if 0
+			b  = idx[(a >> 6) & 3];
+			b <<= 4;
+			b |= idx[(a >> 4) & 3];
+			b <<= 4;
+			b |= idx[(a >> 2) & 3];
+			b <<= 4;
+			b |= idx[a & 3];
+#else
+			b  = idx[a & 3];
+			b <<= 4;
+			b |= idx[(a >> 2) & 3];
+			b <<= 4;
+			b |= idx[(a >> 4) & 3];
+			b <<= 4;
+			b |= idx[(a >> 6) & 3];
+#endif
+			*dst++ = b;
 		}
-	}
-	else	{
-	d = 0;
-	for(i=0; i<(256 * 96 / 8); ++i) {
-	if(d==0) a = *ptr++;
-	if(a==c) { a = *ptr++; d = *ptr++; }
-		if(d) d--;
-		b  = idx[(a >> 7) & 1];
-		b <<= 4;
-		b |= idx[(a >> 6) & 1];
-		b <<= 4;
-		b |= idx[(a >> 5) & 1];
-		b <<= 4;
-		b |= idx[(a >> 4) & 1];
-		b <<= 4;
-		b |= idx[(a >> 3) & 1];
-		b <<= 4;
-		b |= idx[(a >> 2) & 1];
-		b <<= 4;
-		b |= idx[(a >> 1) & 1];
-		b <<= 4;
-		b |= idx[a & 1];
-		*dst2++ = b;
+	} else {
+		uint8_t d = 0;
+		uint8_t a = 0;
+		for(int i = 0; i < (256 * 96 / 8); ++i) {
+			if(d == 0) a = *ptr++;
+			if(a == c) { a = *ptr++; d = *ptr++; }
+			if(d) d--;
+			uint8_t b;
+#if 0
+			b  = idx[(a >> 7) & 1];
+			b <<= 4;
+			b |= idx[(a >> 6) & 1];
+			b <<= 4;
+			b |= idx[(a >> 5) & 1];
+			b <<= 4;
+			b |= idx[(a >> 4) & 1];
+			b <<= 4;
+			b |= idx[(a >> 3) & 1];
+			b <<= 4;
+			b |= idx[(a >> 2) & 1];
+			b <<= 4;
+			b |= idx[(a >> 1) & 1];
+			b <<= 4;
+			b |= idx[a & 1];
+#else
+			b  = idx[a & 1];
+			b <<= 4;
+			b |= idx[(a >> 1) & 1];
+			b <<= 4;
+			b |= idx[(a >> 2) & 1];
+			b <<= 4;
+			b |= idx[(a >> 3) & 1];
+			b <<= 4;
+			b |= idx[(a >> 4) & 1];
+			b <<= 4;
+			b |= idx[(a >> 5) & 1];
+			b <<= 4;
+			b |= idx[(a >> 6) & 1];
+			b <<= 4;
+			b |= idx[(a >> 7) & 1];
+#endif
+			*dst2++ = b;
 		}
 	}
 }
@@ -3788,8 +3831,8 @@ void ExtractBitFrame(int *in)
 void Install16ColorObject(ANIME *anm)
 {
 	MOBJ	*mobj;
-	unsigned short	*dst, st;
-	int	i, j;
+	unsigned short	*dst;
+	int	i;
 
 	anm->x = 256;		/* size of X */
 	anm->y = 96;		/* size of Y */
@@ -3801,7 +3844,7 @@ void Install16ColorObject(ANIME *anm)
 	dst = (unsigned short *)get_VDP1_VRAM_TOP();
 	dst += ((unsigned short)mobj->chaptr) << 2;
 	color4Address = dst;
-	for(i=0; i<((256*96)>>2); ++i) *dst++ = 0;
+	for(i=0; i<((256 * 96)>>2); ++i) *dst++ = 0;
 }
 
 static void InitMultiInfo(void)
@@ -3811,21 +3854,20 @@ static void InitMultiInfo(void)
 
 static void ServiceMultiInfo(void)
 {
-	int	i, j, k, f;
+	if(multiInfoGet == multiInfoPut) return;
 
-	if(multiInfoGet==multiInfoPut) return;
-
-	for(i=0; i<INFO_MULTI_MAX; ++i) {
-	j = multiInfoTables[multiInfoGet];
-	k = multiInfoPriori[multiInfoGet];
-	f = 0;
-	if(infoNo >= 0 && infoPriority < k) f = 1;
-	if(infoNo < 0 || f!=0)	{
-		SetInfomations(j, k);
-		multiInfoTables[multiInfoGet] = -1;
-		multiInfoGet++;
-		multiInfoGet &= (INFO_MULTI_MAX - 1);
-		return;
+	for(int i = 0; i < INFO_MULTI_MAX; ++i) {
+		int j = multiInfoTables[multiInfoGet];
+		int k = multiInfoPriori[multiInfoGet];
+		int f = 0;
+		if(infoNo >= 0 && infoPriority < k) f = 1;
+		if(infoNo < 0 || f != 0)	{
+			SetInfomations(j, k);
+			multiInfoTables[multiInfoGet] = -1;
+			multiInfoGet++;
+			multiInfoGet &= (INFO_MULTI_MAX - 1);
+			printf("  Exit0: ServiceMultiInfo...\n");
+			return;
 		}
 	}
 }

@@ -22,7 +22,6 @@ extern int screenWidth, screenHeight;
 static void TestMapSub(HIT *hit, int w, int h, int s);
 static void ScanArea(void);
 static int CheckArea(HIT *ptr, int xs, int ys, int xe, int ye);
-static int GetPositions(const short *vect, short *out);
 static int SetBox(int a, const short *vect, HIT *hit, int r);
 static int SetLine(int a, const short *vect, HIT *hit, int r);
 
@@ -63,12 +62,50 @@ short vukMax, rampMax, flipperMax;
 short slingShotMax;
 short movegateMax, magnaLockMax;
 
+static short GetShort(const short *ptr)
+{
+	uint16_t val = *(const uint16_t *)ptr;
+	return (val >> 8) | ((val << 8) & 0xff00);
+}
+
+static int GetPositions(const short *vect, short *out)
+{
+	int num = GetShort(vect);
+	vect++;
+	int	minx, miny, minz, maxx, maxy, maxz;
+	minx = miny = minz = 32767;
+	maxx = maxy = maxz = -32768;
+	for(int i = 0; i < num; ++i) {
+		int x = GetShort(vect);
+		++vect;
+		int y = GetShort(vect);
+		++vect;
+		int z = GetShort(vect);
+		++vect;
+		if(minx > x) minx = x;
+		if(miny > y) miny = y;
+		if(minz > z) minz = z;
+		if(maxx < x) maxx = x;
+		if(maxy < y) maxy = y;
+		if(maxz < z) maxz = z;
+	}
+
+	*out++ = (minx + maxx) / 2;
+	*out++ = (miny + maxy) / 2;
+	*out++ = (minz + maxz) / 2;
+	*out++ = maxx - minx;
+	*out++ = maxy - miny;
+	*out++ = maxz - minz;
+
+	return num * 3 + 1;
+}
+
 /*------------------------------------------------------/
 /														/
 /	Create HIT-MAP data.								/
 /														/
 /------------------------------------------------------*/
-void PickUpFirst(const short *vect, int vnum)
+void PickUpFirst(const short *vect)
 {
 	short pos[16];
 	BALL *blp;
@@ -76,17 +113,16 @@ void PickUpFirst(const short *vect, int vnum)
 	ballMax = 0;
 	blp = &ball[0];
 	short atr;
-	int all = 0;
-	while((atr = *vect++) != -1) {
-		++all;
-		all += *vect * 3 + 1;
-		if(all >= vnum) {
-			printf("    Error stall 'PickUpFirst' %d/%d\n", all, vnum);
-			break;
-		}
+	int total = 0;
+	int l;
+	while((atr = GetShort(vect)) != -1) {
+		++vect;
+		++total;
 		switch(atr & ATTR_MASK) {
 		case BALLS:
-			vect += GetPositions(vect, &pos[0]);
+			l = GetPositions(vect, &pos[0]);
+			vect += l;
+			total += l;
 			if((atr & 3) == 2) {
 				psychoSaveX = pos[0];
 				psychoSaveY = pos[1];
@@ -106,16 +142,23 @@ void PickUpFirst(const short *vect, int vnum)
 					blp++;
 					ballMax++;
 				} else {
-//					LaunchDebugger("Too Match Balls !!!");
-					printf("Too Match Balls at %d\n", all);
+					printf("Too Match Balls at %d\n", total);
+					return;
 				}
 			}
 			break;
 		default:
-			vect += *vect * 3 + 1;
+			l = GetShort(vect) * 3 + 1;
+			vect += l;
+			total += l;
 			break;
 		}
 	}
+	++vect;
+	++total;
+#ifdef REPORT
+	printf("PickUpFirst (HIT vectors): %d\n", total);
+#endif
 }
 
 #ifdef REPORT
@@ -130,7 +173,7 @@ static void ValuePrintf(int v)
 }
 #endif
 
-void MakeupVectors(FIELD *para, const short *vect, int vnum, const char *text)
+void MakeupVectors(const FIELD *para, const short *vect)
 {
 	int	i, j, k;
 	int	vc, fp, sw;
@@ -138,7 +181,7 @@ void MakeupVectors(FIELD *para, const short *vect, int vnum, const char *text)
 	HIT	*hit;
 	short pos[32];
 
-	for(i=0; i<FLIPPER_MAX; ++i) flipper[i].hl = -1;
+	for(int i = 0; i < FLIPPER_MAX; ++i) flipper[i].hl = -1;
 
 	hit = &hitList[0];
 	ballMax = 0;
@@ -154,19 +197,14 @@ void MakeupVectors(FIELD *para, const short *vect, int vnum, const char *text)
 
 	vc = fp = sw = 0;
 	short atr;
-	int all = 0;
-	while((atr = *vect++) != -1)
+	int total = 0;
+	while((atr = GetShort(vect)) != -1)
 	{
-		++all;
-		all += *vect * 3 + 1;
-		if(all >= vnum) {
-			printf("    Error stall 'MakeupVectors' %d/%d\n", all, vnum);
-			break;
-		}
+		++vect;
+		++total;
 
 		if(hit >= &hitList[HIT_MAX]) {
-///			LaunchDebugger("Over Flow HITs !!!");
-			printf("Over Flow HITs !!!\n");
+			printf("Over Flow HITs !!! (%d)\n", total);
 			return;
 		}
 	switch(atr & ATTR_MASK)
@@ -569,34 +607,6 @@ static int CheckArea(HIT *hit, int xs, int ys, int xw, int yw)
 	return 0x0000;
 }
 
-static int GetPositions(const short *vect, short *out)
-{
-	int num = *vect++;
-	int	minx, miny, minz, maxx, maxy, maxz;
-	minx = miny = minz = 32767;
-	maxx = maxy = maxz = -32768;
-	for(int i = 0; i < num; ++i) {
-		int x = *vect++;
-		int y = *vect++;
-		int z = *vect++;
-		if(minx > x) minx = x;
-		if(miny > y) miny = y;
-		if(minz > z) minz = z;
-		if(maxx < x) maxx = x;
-		if(maxy < y) maxy = y;
-		if(maxz < z) maxz = z;
-	}
-
-	*out++ = (minx + maxx) / 2;
-	*out++ = (miny + maxy) / 2;
-	*out++ = (minz + maxz) / 2;
-	*out++ = maxx - minx;
-	*out++ = maxy - miny;
-	*out++ = maxz - minz;
-
-	return num * 3 + 1;
-}
-
 static int SetBox(int a, const short *vect, HIT *hit, int r)
 {
 	int	i, j, x, y, vss;
@@ -604,17 +614,18 @@ static int SetBox(int a, const short *vect, HIT *hit, int r)
 	SINCOS	sico;
 
 	linCount = 0;
-	i = *vect++;
+	i = GetShort(vect);
+	++vect;
 	if(i <= 2) return i * 3 + 1;
 r = 0;
-	line.xt = *(vect + i * 3 - 3);	/* X final position */
-	line.yt = *(vect + i * 3 - 2);	/* Y final position */
-	line.zb = *(vect + i * 3 - 1);	/* Z final position */
+	line.xt = GetShort(vect + i * 3 - 3);	/* X final position */
+	line.yt = GetShort(vect + i * 3 - 2);	/* Y final position */
+	line.zb = GetShort(vect + i * 3 - 1);	/* Z final position */
 	for(j=0; j<i; ++j)
 	{
-	line.xb = *vect++;
-	line.yb = *vect++;
-	line.zb = *vect++;
+	line.xb = GetShort(vect); vect++;
+	line.yb = GetShort(vect); vect++;
+	line.zb = GetShort(vect); vect++;
 	hit->vs = LineToSinCos_(&line, &sico);
 	hit->vss = hit->vs * hit->vs;
 	hit->sin = sico.sin;
@@ -639,17 +650,21 @@ static int SetLine(int a, const short *vect, HIT *hit, int r)
 	LINE	line;
 
 	linCount = 0;
-	i = *vect++;
+	i = GetShort(vect);
+	++vect;
 	if(i <= 2) return i * 3 + 1;
 
-	line.xt = *(vect+i*3-3);	/* X final position */
-	line.yt = *(vect+i*3-2);	/* Y final position */
-	line.zt = *(vect+i*3-1);	/* Z final position */
+	line.xt = GetShort(vect+i*3-3);	/* X final position */
+	line.yt = GetShort(vect+i*3-2);	/* Y final position */
+	line.zt = GetShort(vect+i*3-1);	/* Z final position */
 	for(j=0; j<i; ++j)
 	{
-	line.xb = *vect++;
-	line.yb = *vect++;
-	line.zb = *vect++;
+	line.xb = GetShort(vect);
+	++vect;
+	line.yb = GetShort(vect);
+	++vect;
+	line.zb = GetShort(vect);
+	++vect;
 
 	SetLineSub(&line, r, hit);
 	hit->atr = a;			/* Attribute */
@@ -819,20 +834,25 @@ static int PresetPolyline(int a, const short *vect, HIT *hit, int r)
 	SINCOS	sico;
 
 	cirCount = linCount = 0;
-	i = *vect++;
+	i = GetShort(vect);
+	++vect;
 
-	line.xt = *vect++;
-	line.yt = *vect++;
-	line.zt = *vect++;
+	line.xt = GetShort(vect);
+	++vect;
+	line.yt = GetShort(vect);
+	++vect;
+	line.zt = GetShort(vect);
+	++vect;
+
 	if(line.xt > fieldWidthMax) fieldWidthMax = line.xt;
 	vect -= 3;
 	if(i > 2) l = i; else l = 1;
 	for(j=0; j<l; ++j)
 	{
 	k = ((j + 1) % i) * 3;
-	line.xb = *(vect + k    );
-	line.yb = *(vect + k + 1);
-	line.zb = *(vect + k + 2);
+	line.xb = GetShort(vect + k    );
+	line.yb = GetShort(vect + k + 1);
+	line.zb = GetShort(vect + k + 2);
 	if(line.xb > fieldWidthMax) fieldWidthMax = line.xb;
 	vs = LineToSinCos_(&line, &sico);
 	x  = (-sico.sin * r) >> SINCOS_SHIFT;
@@ -848,8 +868,8 @@ static int PresetPolyline(int a, const short *vect, HIT *hit, int r)
 	linCount++;
 
 	k = ((j + 2) % i) * 3;
-	x = *(vect + k    ) - line.xt;
-	y = *(vect + k + 1) - line.yt;
+	x = GetShort(vect + k    ) - line.xt;
+	y = GetShort(vect + k + 1) - line.yt;
 	if((y * sico.cos - x * sico.sin) < 0 && i > 2)
 		{
 		hit->atr = a | 0x8000;
@@ -874,15 +894,19 @@ static int PresetCircle(int a, const short *vect, HIT *hit, int r)
 	int	x, y, z, minx, miny, maxx, maxy;
 	LINE	line;
 
-	i = *vect++;
+	i = GetShort(vect);
+	++vect;
 	minx = miny =  65536;
 	maxx = maxy = -65536;
 	zs = 0;
 	for(j=0; j<i; ++j)
 	{
-	x = *vect++;
-	y = *vect++;
-	z = *vect++;
+	x = GetShort(vect);
+	++vect;
+	y = GetShort(vect);
+	++vect;
+	z = GetShort(vect);
+	++vect;
 	zs += z;
 	if(minx > x) minx = x;
 	if(miny > y) miny = y;
@@ -904,7 +928,8 @@ static int PresetFlipper(int aaa, const short *vect, HIT *hit, int rrr)
 	short idx[128];
 
 	cirCount = linCount = 0;
-	int i = *vect++;
+	int i = GetShort(vect);
+	++vect;
 	const short *ptr = vect;
 	if(i > 128) {
 ///		LaunchDebugger("Over Flow SORT buffer !!!");
@@ -913,13 +938,16 @@ static int PresetFlipper(int aaa, const short *vect, HIT *hit, int rrr)
 	}
 
 	LINE line, cp[2];
-	line.xt = *(ptr + i * 3 - 3);
-	line.yt = *(ptr + i * 3 - 2);
-	line.zt = *(ptr + i * 3 - 1);
+	line.xt = GetShort(ptr + i * 3 - 3);
+	line.yt = GetShort(ptr + i * 3 - 2);
+	line.zt = GetShort(ptr + i * 3 - 1);
 	for(int j = 0; j < i; ++j) {
-		line.xb = *ptr++;
-		line.yb = *ptr++;
-		line.zb = *ptr++;
+		line.xb = GetShort(ptr);
+		++ptr;
+		line.yb = GetShort(ptr);
+		++ptr;
+		line.zb = GetShort(ptr);
+		++ptr;
 		int dx = line.xb - line.xt;
 		int dy = line.yb - line.yt;
 		idx[j] = j;
@@ -932,13 +960,13 @@ static int PresetFlipper(int aaa, const short *vect, HIT *hit, int rrr)
 
 	for(int j = 0; j < 2; ++j) {
 		int k = ((idx[j]+i-1) % i) * 3;
-		line.xt = *(vect + k    );
-		line.yt = *(vect + k + 1);
-		line.zt = *(vect + k + 2);
+		line.xt = GetShort(vect + k    );
+		line.yt = GetShort(vect + k + 1);
+		line.zt = GetShort(vect + k + 2);
 		k = idx[j] * 3;
-		line.xb = *(vect + k    );
-		line.yb = *(vect + k + 1);
-		line.zb = *(vect + k + 2);
+		line.xb = GetShort(vect + k    );
+		line.yb = GetShort(vect + k + 1);
+		line.zb = GetShort(vect + k + 2);
 
 		hit->atr = aaa;
 		SetLineSub(&line, rrr, hit);
@@ -1007,16 +1035,23 @@ static int PresetSwitch(int a, const short *vect, HIT *hit, int r)
 	SINCOS	sico;
 
 	cirCount = linCount = 0;
-	i = *vect++;
+	i = GetShort(vect);
+	++vect;
 
 	if(i <= 2)
 	{
-		line.xt = *vect++;
-		line.yt = *vect++;
-		line.zt = *vect++;
-		line.xb = *vect++;
-		line.yb = *vect++;
-		line.zb = *vect++;
+		line.xt = GetShort(vect);
+		++vect;
+		line.yt = GetShort(vect);
+		++vect;
+		line.zt = GetShort(vect);
+		++vect;
+		line.xb = GetShort(vect);
+		++vect;
+		line.yb = GetShort(vect);
+		++vect;
+		line.zb = GetShort(vect);
+		++vect;
 		SetLineSub(&line, 0, hit);
 		hit->atr = a;
 		hit++;
@@ -1029,13 +1064,13 @@ static int PresetSwitch(int a, const short *vect, HIT *hit, int r)
 /----------------------------------------------*/
 	for(j=0; j<i; ++j)
 	{
-		line.xt = *(vect + j * 3);
-		line.yt = *(vect + j * 3 + 1);
-		line.zt = *(vect + j * 3 + 2);
+		line.xt = GetShort(vect + j * 3);
+		line.yt = GetShort(vect + j * 3 + 1);
+		line.zt = GetShort(vect + j * 3 + 2);
 		k = (j + 1) % i;
-		line.xb = *(vect + k * 3);
-		line.yb = *(vect + k * 3 + 1);
-		line.zb = *(vect + k * 3 + 2);
+		line.xb = GetShort(vect + k * 3);
+		line.yb = GetShort(vect + k * 3 + 1);
+		line.zb = GetShort(vect + k * 3 + 2);
 		idx[j] = j;
 		val[j] = (line.yt + line.yb) / 2;
 	}
@@ -1043,20 +1078,20 @@ static int PresetSwitch(int a, const short *vect, HIT *hit, int r)
 
 	k = (idx[i-1] + 1) % i;
 	j = (idx[i-1] - 1) % i;
-	if( *(vect + k * 3 + 1) > *(vect + j * 3 + 1) ) {
+	if( GetShort(vect + k * 3 + 1) > GetShort(vect + j * 3 + 1) ) {
 		x = -1; y = 0;
 	} else {
 		x = 0; y  = 1;
 	}
 
 	k = (idx[i - 1] + x) % i;
-	line.xb = *(vect + k * 3);
-	line.yb = *(vect + k * 3 + 1);
-	line.zb = *(vect + k * 3 + 2);
+	line.xb = GetShort(vect + k * 3);
+	line.yb = GetShort(vect + k * 3 + 1);
+	line.zb = GetShort(vect + k * 3 + 2);
 	k = (idx[i - 1] + y) % i;
-	line.xt = *(vect + k * 3);
-	line.yt = *(vect + k * 3 + 1);
-	line.zt = *(vect + k * 3 + 2);
+	line.xt = GetShort(vect + k * 3);
+	line.yt = GetShort(vect + k * 3 + 1);
+	line.zt = GetShort(vect + k * 3 + 2);
 	SetLineSub(&line, 0, hit);
 	hit->atr = a;
 	hit++;
@@ -1064,11 +1099,11 @@ static int PresetSwitch(int a, const short *vect, HIT *hit, int r)
 
 	k = a & 31;
 	j = idx[0];
-	vs = *(vect + j * 3 + 1);
+	vs = GetShort(vect + j * 3 + 1);
 	j++; j %= i;
-	vs += *(vect + j * 3 + 1);
+	vs += GetShort(vect + j * 3 + 1);
 	swPara[k].yt = vs >> 1;
-	vs = *(vect + j * 3 + 2);
+	vs = GetShort(vect + j * 3 + 2);
 	swPara[k].zw = vs;
 	vs = (line.yt + line.yb) / 2;
 	swPara[k].yb = vs;
@@ -1083,19 +1118,23 @@ static int PresetOpenPolyline(int a, const short *vect, HIT *hit, int r)
 	SINCOS	sico;
 
 	cirCount = linCount = 0;
-	i = *vect++;
+	i = GetShort(vect);
+	++vect;
 
-	line.xt = *vect++;
-	line.yt = *vect++;
-	line.zt = *vect++;
+	line.xt = GetShort(vect);
+	++vect;
+	line.yt = GetShort(vect);
+	++vect;
+	line.zt = GetShort(vect);
+	++vect;
 	if(line.xt > fieldWidthMax) fieldWidthMax = line.xt;
 	vect -= 3;
 	for(j=0; j<(i-1); ++j)
 	{
 	k = ((j + 1) % i) * 3;
-	line.xb = *(vect + k    );
-	line.yb = *(vect + k + 1);
-	line.zb = *(vect + k + 1);
+	line.xb = GetShort(vect + k    );
+	line.yb = GetShort(vect + k + 1);
+	line.zb = GetShort(vect + k + 1);
 	if(line.xb > fieldWidthMax) fieldWidthMax = line.xb;
 	vs = LineToSinCos_(&line, &sico);
 	x  = (-sico.sin * r) >> SINCOS_SHIFT;
@@ -1113,8 +1152,8 @@ static int PresetOpenPolyline(int a, const short *vect, HIT *hit, int r)
 	if((j + 2) >= i) ;
 	else {
 	k = ((j + 2) % i) * 3;
-	x = *(vect + k    ) - line.xt;
-	y = *(vect + k + 1) - line.yt;
+	x = GetShort(vect + k    ) - line.xt;
+	y = GetShort(vect + k + 1) - line.yt;
 	if((y * sico.cos - x * sico.sin) < 0 && i > 2)
 		{
 		hit->atr = a | 0x8000;
@@ -1142,7 +1181,8 @@ static int PresetDropTarget(int a, const short *vect, HIT *hit, int r)
 	LINE	line;
 
 	cirCount = linCount = 0;
-	i = *vect++;
+	i = GetShort(vect);
+	++vect;
 	if(i!=4) {
 ///		LaunchDebugger("FALSE 'DropTarget' !!!");
 		printf("FALSE 'DropTarget' !!!\n");
@@ -1150,13 +1190,13 @@ static int PresetDropTarget(int a, const short *vect, HIT *hit, int r)
 	}
 
 	for(j=0; j<i; ++j) {
-		line.xt = *(vect + j * 3);
-		line.yt = *(vect + j * 3 + 1);
-		line.zt = *(vect + j * 3 + 2);
+		line.xt = GetShort(vect + j * 3);
+		line.yt = GetShort(vect + j * 3 + 1);
+		line.zt = GetShort(vect + j * 3 + 2);
 		k = (j + 1) % i;
-		line.xb = *(vect + k * 3);
-		line.yb = *(vect + k * 3 + 1);
-		line.zb = *(vect + k * 3 + 2);
+		line.xb = GetShort(vect + k * 3);
+		line.yb = GetShort(vect + k * 3 + 1);
+		line.zb = GetShort(vect + k * 3 + 2);
 		dx = line.xb - line.xt;
 		dy = line.yb - line.yt;
 		idx[j] = j;
@@ -1166,22 +1206,22 @@ static int PresetDropTarget(int a, const short *vect, HIT *hit, int r)
 
 	j = idx[0];
 	k = (j + 1) % i;
-	u  = *(vect + j * 3 + 1);
-	u += *(vect + k * 3 + 1);
+	u  = GetShort(vect + j * 3 + 1);
+	u += GetShort(vect + k * 3 + 1);
 	u >>= 1;
 	j = idx[1];
 	k = (j + 1) % i;
-	v  = *(vect + j * 3 + 1);
-	v += *(vect + k * 3 + 1);
+	v  = GetShort(vect + j * 3 + 1);
+	v += GetShort(vect + k * 3 + 1);
 	v >>= 1;
 
 	if(u < v) j = 0; else j = 1;
 	j = idx[j];
-	line.xt = *(vect + j * 3);
-	line.yt = *(vect + j * 3 + 1);
+	line.xt = GetShort(vect + j * 3);
+	line.yt = GetShort(vect + j * 3 + 1);
 	k = (j + 1) % i;
-	line.xb = *(vect + k * 3);
-	line.yb = *(vect + k * 3 + 1);
+	line.xb = GetShort(vect + k * 3);
+	line.yb = GetShort(vect + k * 3 + 1);
 	SetLineSub(&line, r, hit);
 	hit->atr = a;
 	hit++;
@@ -1202,8 +1242,8 @@ static int PresetDropTarget(int a, const short *vect, HIT *hit, int r)
 
 	for(j=0; j<2; ++j) {
 		k = idx[2+j];
-		line.xt = *(vect + k * 3);
-		line.yt = *(vect + k * 3 + 1);
+		line.xt = GetShort(vect + k * 3);
+		line.yt = GetShort(vect + k * 3 + 1);
 		SetLineSub(&line, r, hit);
 		hit->atr = a;
 		hit++;
@@ -1221,7 +1261,8 @@ static int PresetStandUp(int a, const short *vect, HIT *hit, int r)
 	LINE	line;
 
 	cirCount = linCount = 0;
-	i = *vect++;
+	i = GetShort(vect);
+	++vect;
 	if(i != 4) {
 //		LaunchDebugger("FALSE 'Stand Up' !!!");
 		printf("FALSE 'Stand Up' !!!\n");
@@ -1229,13 +1270,13 @@ static int PresetStandUp(int a, const short *vect, HIT *hit, int r)
 	}
 
 	for(j=0; j<i; ++j) {
-		line.xt = *(vect + j * 3);
-		line.yt = *(vect + j * 3 + 1);
-		line.zt = *(vect + j * 3 + 2);
+		line.xt = GetShort(vect + j * 3);
+		line.yt = GetShort(vect + j * 3 + 1);
+		line.zt = GetShort(vect + j * 3 + 2);
 		k = (j + 1) % i;
-		line.xb = *(vect + k * 3);
-		line.yb = *(vect + k * 3 + 1);
-		line.zb = *(vect + k * 3 + 2);
+		line.xb = GetShort(vect + k * 3);
+		line.yb = GetShort(vect + k * 3 + 1);
+		line.zb = GetShort(vect + k * 3 + 2);
 		dx = line.xb - line.xt;
 		dy = line.yb - line.yt;
 		idx[j] = j;
@@ -1245,22 +1286,22 @@ static int PresetStandUp(int a, const short *vect, HIT *hit, int r)
 
 	j = idx[0];
 	k = (j + 1) % i;
-	u  = *(vect + j * 3 + 1);
-	u += *(vect + k * 3 + 1);
+	u  = GetShort(vect + j * 3 + 1);
+	u += GetShort(vect + k * 3 + 1);
 	u >>= 1;
 	j = idx[1];
 	k = (j + 1) % i;
-	v  = *(vect + j * 3 + 1);
-	v += *(vect + k * 3 + 1);
+	v  = GetShort(vect + j * 3 + 1);
+	v += GetShort(vect + k * 3 + 1);
 	v >>= 1;
 
 	if(u < v) j = 0; else j = 1;
 	j = idx[j];
-	line.xt = *(vect + j * 3);
-	line.yt = *(vect + j * 3 + 1);
+	line.xt = GetShort(vect + j * 3);
+	line.yt = GetShort(vect + j * 3 + 1);
 	k = (j + 1) % i;
-	line.xb = *(vect + k * 3);
-	line.yb = *(vect + k * 3 + 1);
+	line.xb = GetShort(vect + k * 3);
+	line.yb = GetShort(vect + k * 3 + 1);
 	SetLineSub(&line, r, hit);
 	hit->atr = a;
 	hit++;
@@ -1278,7 +1319,8 @@ static int PresetHole(int a, const short *vect, HIT *hit, int r)
 	SINCOS	sico;
 
 	cirCount = linCount = 0;
-	i = *vect++;
+	i = GetShort(vect);
+	++vect;
 	if(i!=4) {
 ///		LaunchDebugger("FALSE 'Hole' !!!");
 		printf("FALSE 'Hole' !!!\n");
@@ -1286,13 +1328,13 @@ static int PresetHole(int a, const short *vect, HIT *hit, int r)
 	}
 
 	j = 1;
-	line.xb = *(vect + j * 3);
-	line.yb = *(vect + j * 3 + 1);
-	line.zb = *(vect + j * 3 + 2);
+	line.xb = GetShort(vect + j * 3);
+	line.yb = GetShort(vect + j * 3 + 1);
+	line.zb = GetShort(vect + j * 3 + 2);
 	k = (j + 1) % i;
-	line.xt = *(vect + k * 3);
-	line.yt = *(vect + k * 3 + 1);
-	line.zt = *(vect + k * 3 + 2);
+	line.xt = GetShort(vect + k * 3);
+	line.yt = GetShort(vect + k * 3 + 1);
+	line.zt = GetShort(vect + k * 3 + 2);
 	LineToSinCos_(&line, &sico);
 	u = (sico.cos * r) >> SINCOS_SHIFT;
 	v = (sico.sin * r) >> SINCOS_SHIFT;
@@ -1321,7 +1363,8 @@ static int PresetSaucer(int a, const short *vect, HIT *hit, int r)
 	SINCOS	sico;
 
 	cirCount = linCount = 0;
-	i = *vect++;
+	i = GetShort(vect);
+	++vect;
 	if(i!=4) {
 ///		LaunchDebugger("FALSE 'Hole' !!!");
 		printf("FALSE 'Hole' !!!\n");
@@ -1329,13 +1372,13 @@ static int PresetSaucer(int a, const short *vect, HIT *hit, int r)
 	}
 
 	j = 1;
-	line.xt = *(vect + j * 3);
-	line.yt = *(vect + j * 3 + 1);
-	line.zt = *(vect + j * 3 + 2);
+	line.xt = GetShort(vect + j * 3);
+	line.yt = GetShort(vect + j * 3 + 1);
+	line.zt = GetShort(vect + j * 3 + 2);
 	k = (j + 1) % i;
-	line.xb = *(vect + k * 3);
-	line.yb = *(vect + k * 3 + 1);
-	line.zb = *(vect + k * 3 + 2);
+	line.xb = GetShort(vect + k * 3);
+	line.yb = GetShort(vect + k * 3 + 1);
+	line.zb = GetShort(vect + k * 3 + 2);
 	LineToSinCos_(&line, &sico);
 	u = (sico.cos * r) >> SINCOS_SHIFT;
 	v = (sico.sin * r) >> SINCOS_SHIFT;

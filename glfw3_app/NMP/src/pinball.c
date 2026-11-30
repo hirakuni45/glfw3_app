@@ -76,7 +76,7 @@ static const short menuObjsPos[] = { 52, 302,   283, 242,   495, 175 };
 static const short cursObjsPos[] = { 143, 302-52,   361, 242-52,   530, 175-52 };
 static const short gameObjsPos[] = { 334, 109,  470, 134,   306, 210,   293, 150 };
 static short movieTaskNo;
-static unsigned short padCommand[PAD_COMMAND_MAX];
+static uint16_t padCommand[PAD_COMMAND_MAX];
 static short padCommandPtr;
 static const uint16_t staffDebugCommand[] = {
 	SATURN_DIR_RIGHT,
@@ -105,6 +105,7 @@ static const uint16_t debugEnableCommand[] = {
 	SATURN_DIR_DOWN,
 	SATURN_DIR_DOWN,
 	0xffff };
+static FIELD fieldPad;
 
 static void ServiceSecretCommand(void)
 {
@@ -115,34 +116,30 @@ static void ServiceSecretCommand(void)
 
 static void FlashPadCommand(void)
 {
-	int	i;
-
-	for(i=0; i<PAD_COMMAND_MAX; ++i) padCommand[i] = 0;
+	for(int i = 0; i < PAD_COMMAND_MAX; ++i) padCommand[i] = 0;
 	padCommandPtr = 0;
 }
 
 static void ServicePadCommand(void)
 {
-	unsigned short	p;
-
-	p = padTriggerP[0];
-	if(p & (SATURN_DIR_ALL | SATURN_PAD_ABCXYZ | SATURN_PAD_RIGHT | SATURN_PAD_LEFT))
-		{ padCommand[padCommandPtr] = p;
+	uint16_t v = padTriggerP[0];
+	if(v & (SATURN_DIR_ALL | SATURN_PAD_ABCXYZ | SATURN_PAD_RIGHT | SATURN_PAD_LEFT)) {
+		padCommand[padCommandPtr] = v;
 		padCommandPtr++;
-		if(padCommandPtr >= PAD_COMMAND_MAX) padCommandPtr = 0; }
+		if(padCommandPtr >= PAD_COMMAND_MAX) padCommandPtr = 0;
+	}
 }
 
 static int ScanPadCommand(const uint16_t *cmd)
 {
-	int	i;
-	uint16_t p;
+	if(cmd == NULL) return 0;
 
-	if(cmd==NULL) return 0;
-	i = padCommandPtr;
-	while((p = *cmd++)!=0xffff)
-	{ i--;
-	if(i < 0) i = PAD_COMMAND_MAX - 1;
-	if(p!=padCommand[i]) return 0;
+	int i = padCommandPtr;
+	uint16_t v;
+	while((v = *cmd++) != 0xffff) {
+		i--;
+		if(i < 0) i = PAD_COMMAND_MAX - 1;
+		if(v != padCommand[i]) return 0;
 	}
 	return 1;
 }
@@ -158,7 +155,6 @@ static void TaskLogoFadeOut(void);
 
 void EntryLogo(void)
 {
-// printf("EntryLogo\n");
 	demoPlayIndex = 0;
 	startMaskEnable = 1;
 	mainMenuPos = 1;
@@ -182,7 +178,6 @@ void EntryLogo(void)
 
 static void TaskLogoInit(void)
 {
-// printf("TaskLogoInit: %d\n", logoTaskIdx);
 	ToBlackScreen();
 	ResetMotionObject();
 	ResetBackground();
@@ -203,7 +198,6 @@ static void TaskLogoInit(void)
 
 static void TaskLogoFadeIn(void)
 {
-// if(logoFadeFrame == 0) printf("TaskLogoFadeIn\n");
 	if(logoFadeFrame < LOGO_FADE_FRAME) {
 		SyncBlanking();
 		ServiceStartABC();
@@ -221,7 +215,6 @@ static void TaskLogoFadeIn(void)
 
 static void TaskLogoDisplay(void)
 {
-// if(logoFadeFrame == 0) printf("TaskLogoDisplay\n");
 	if(logoFadeFrame < LOGO_DISPLAY_FRAME) {
 		SyncBlanking();
 		ServiceStartABC();
@@ -236,7 +229,6 @@ static void TaskLogoDisplay(void)
 
 static void TaskLogoFadeOut(void)
 {
-// if(logoFadeFrame == 0) printf("TaskLogoFadeOut\n");
 	if(logoFadeFrame < LOGO_FADE_FRAME) {
 		SyncBlanking();
 		ServiceStartABC();
@@ -259,22 +251,19 @@ static void TaskLogoFadeOut(void)
 
 static void ServiceStartABC(void)
 {
-	unsigned short t, l;
-
-	t = padOnlyTriggerP[0] | padOnlyTriggerP[1];
+	uint16_t t = padOnlyTriggerP[0] | padOnlyTriggerP[1];
+	uint16_t l = 0;
 	if(t & SATURN_PAD_START) l = padOnlyLevel[0] | padOnlyLevel[1];
 	else l = 0;
 	if((l & SATURN_PAD_ABC)==SATURN_PAD_ABC) {
-	if(geEnable) LaunchGameWare();
-	else if(flashSegaEnable) SYS_Exit(0);
-	else SYS_EXECDMP();
+		if(geEnable) LaunchGameWare();
+		else if(flashSegaEnable) SYS_Exit(0);
+		else SYS_EXECDMP();
 	}
 }
 
 static void EntryMovie(void)
 {
-///	void (*taskAVI)(int);
-
 	PlayCD(-1, -1);
 
 	if(flashSegaEnable | geEnable) {
@@ -297,6 +286,7 @@ static void EntryMovie(void)
 	TransmitValues();
 	ServiceCloseInt();
 
+///	void (*taskAVI)(int);
 ///	taskAVI = (void *)SATURN_DRAM_TOP;
 ///	(*taskAVI)(movieTaskNo);
 }
@@ -322,7 +312,7 @@ void EntryTitle(void)
 
 	for(int i = 0; i < 10; ++i) {
 		clutSave[i] = clutBuff[i + 54];
-		SetCLUTi(54+i, 0);
+		SetCLUTi(54 + i, 0);
 	}
 	clutTransMask = 1;
 
@@ -362,7 +352,6 @@ static void LoopTitle(void)
 		CloseMotionObject();
 		KillTask(LoopTitle);
 		CreateTask(EntryGameInit);
-///		CreateTask(EntryMainMenu);
 		return;
 	}
 	CloseMotionObject();
@@ -376,8 +365,20 @@ static void LoopTitle(void)
 
 		KillTask(LoopTitle);
 		uint16_t i = SATURN_PAD_RIGHT | SATURN_PAD_LEFT;
-		if((gamePadLevel & i)==i && debugEnable!=0) CreateTask(EntryStaffRoll);
-		else CreateTask(EntryMainMenu);
+		if((gamePadLevel & i) == i && debugEnable != 0) {
+			CreateTask(EntryStaffRoll);
+		} else {
+#if 0
+			realmsEnable = 0;
+			demoPlayEnable = DEMO_PLAY_TIME * tvFrame;
+			gameMenuPos = demoPlayIndex + 1;
+			demoPlayIndex++;
+			if(demoPlayIndex >= 3) demoPlayIndex = 0;
+			CreateTask(EntryGameInit);
+#else
+			CreateTask(EntryMainMenu);
+#endif
+		}
 	}
 }
 
@@ -548,7 +549,8 @@ static void LoopGameMenu(void)
 
 static void EntryTestBackup(void)
 {
-	if(ProbeBuckupMemory()) {
+	if(ProbeBackupMemory()) {
+		// SATURN 以外ではここには来ない！
 		ToBlackScreen();
 		ResetMotionObject();
 		OpenMotionObject(0, 0);
@@ -580,10 +582,6 @@ static short GetShort(const short *ptr)
 	return (val >> 8) | ((val << 8) & 0xff00);
 }
 
-#define VECT_NUM 4500
-static short vectPad[VECT_NUM];
-static FIELD fieldPad;
-
 static void EntryGameInit(void)
 {
 	ToBlackScreen();
@@ -602,6 +600,7 @@ static void EntryGameInit(void)
 	InstallMotionObject("SHOT", &slingAnime);
 	InstallMotionObject("JETS", &jetsAnime);
 	InstallMotionObject("PR16", &infoAnime);
+printf("infoAnime: %u\n", infoAnime.mobjNum);
 	InstallMotionObject("PLFO", &ifonAnime);
 	Install16ColorObject(&info2Anime);
 	clutIdxMOBJ = 240 + 256;
@@ -655,25 +654,8 @@ static void EntryGameInit(void)
 			*dst++ = v;
 		}
 	}
-	int vectIdx = 0;
-	{  // エンディアンの変換（short 型配列）
-		for(int i = 0; i < VECT_NUM; ++i) vectPad[i] = 0xffff;
-		uint16_t pov;
-		const uint16_t *vect = (const uint16_t *)GetResource("HITS", 0);
-		while((pov = *(const uint16_t *)vect++) != 0xffff) {
-			vectPad[vectIdx] = (pov >> 8) | (pov << 8);
-			++vectIdx;
-			if(vectIdx >= (VECT_NUM - 1)) {
-				printf("Endian convert buffer empty.\n");
-			}
-		}
-		vectPad[vectIdx] = 0xffff;
-		++vectIdx;
-#ifdef REPORT
-		printf("Coliision vector: %d\n", vectIdx);
-#endif
-	}
-	InitBallSimulator(&fieldPad, vectPad, vectIdx, NULL);
+
+	InitBallSimulator(&fieldPad, (const short *)GetResource("HITS", 0));
 
 	flipperMask = 0;
 	cdFadeLevel = 7;
@@ -681,6 +663,7 @@ static void EntryGameInit(void)
 	debugPauseEnable = 0;
 
 	InitGeneralRule(gameMenuPos - 1);
+
 ///	InstallSlaveFunction(ServiceSlave);
 
 	clutTransMask = 1;
@@ -690,6 +673,7 @@ static void EntryGameInit(void)
 	vibrX = vibrY = vibrXo = vibrYo = 0;
 	outTimer = 0;
 	playerNo = 0;
+	gamePadTrigger = 0;
 
 	KillTask(EntryGameInit);
 	CreateTask(MainGame3D);
@@ -700,10 +684,11 @@ static void MainGame3D(void)
 	// タスク管理から除いたので付けたし（パッド関係のサービス）
 	SyncBlanking();
 
-	if(padStatus[0] & 5) {
+///	if(padStatus[0] & 5) {
+	{
 		if((padOnlyTriggerN[1] & SATURN_PAD_START) != 0 && debugEnable!=0) debugPauseEnable ^= 1;
 		MakeGameInput(playerNo);
-		if((padOnlyLevel[0] & SATURN_PAD_ABC)==SATURN_PAD_ABC) {
+		if((padOnlyLevel[0] & SATURN_PAD_ABC) == SATURN_PAD_ABC) {
 			if(padOnlyTriggerN[0] & SATURN_PAD_START) {
 				slaveTaskNo = 0;
 /*				InstallSlaveFunction(ServiceNull); */
@@ -730,6 +715,7 @@ static void MainGame3D(void)
 			CreateTask(EntryTitle);
 			PlayCD(-1, -1);
 			return;
+
 		} else if(demoPlayEnable==0) {
 			slaveTaskNo = 0;
 /*			InstallSlaveFunction(ServiceNull); */
@@ -738,7 +724,7 @@ static void MainGame3D(void)
 			ResetMotionObject();
 			ResetBackground();
 			PlayCD(-1, -1);
-			if(optionMenuPad[OPTION_NO_REALMS_COMP]!=0 && demoPlayIndex==0) {
+			if(optionMenuPad[OPTION_NO_REALMS_COMP]!=0 && demoPlayIndex == 0) {
 				movieTaskNo = 4;
 			} else {
 				titleMovieIndex++;
@@ -747,7 +733,8 @@ static void MainGame3D(void)
 				else if(titleMovieIndex >= demoMovieMax) titleMovieIndex = 0;
 			}
 			KillTask(MainGame3D);
-			CreateTask(EntryMovie);
+///			CreateTask(EntryMovie);
+			CreateTask(EntryTitle);
 			return;
 		}
 	} else {
@@ -810,9 +797,11 @@ static int Game3D(void)
 	ServicePlayerSelector();
 	BallSimulatorMotionObjects();
 
-	if(gamePauseEnable) {
+	if(gamePauseEnable != 0) {
 		if(debugPauseEnable == 0) {
-			if(debugEnable) MoveTestBall(padOnlyLevel[1]);
+			if(debugEnable) {
+				MoveTestBall(padOnlyLevel[1]);
+			}
 			MainBallSimulator();
 			if(vibrEnable) ServiceVibration();
 			f = ServiceGeneralRule();
@@ -846,7 +835,8 @@ static int Game3D(void)
 
 void MakeGameInput(int i)
 {
-	if(padStatus[0] & 5) {
+///	if(padStatus[0] & 5) {
+	if(1) {
 		if((padStatus[i] & 5) == 0) i = 0;
 		gamePadLevel = padOnlyLevel[i];
 		gamePadTrigger = padOnlyTriggerP[i];
@@ -959,8 +949,8 @@ void MobjBall(int x, int y, int size, int maskno, int no)
 #endif
 
 	size++;
-	MaskSub(maskno,     x, y, size, idx);
-	MaskSub(maskno + 2, x, y, size, idx);
+//	MaskSub(maskno,     x, y, size, idx);
+//	MaskSub(maskno + 2, x, y, size, idx);
 }
 
 static void MaskSub(int no, int x, int y, int size, uint32_t idx)

@@ -93,7 +93,7 @@ static int shooterRans, kickbackRans, vukRans, slingshotRans, jetbumperRans;
 static int jetbumperTrgSpd, slingshotTrgSpd, droptargetTrgSpd, standupTrgSpd;
 static int loopSpd, loopRans;
 static char magnaZone;
-static FIELD *prp;
+static const FIELD *fieldPtr;
 
 short totalPlays;
 short dropTargetSw[8], dropTargetTotal[8];
@@ -203,15 +203,15 @@ int PrintAverage(char *text, int n)
 }
 */
 /*----------------------------------------------/
-/						/
-/	Initialization Ball Simulator		/
-/						/
+/												/
+/	Initialization Ball Simulator				/
+/												/
 /----------------------------------------------*/
-void InitBallSimulator(FIELD *para, const short *vect, int vnum, const char *msg)
+void InitBallSimulator(const FIELD *para, const short *vect)
 {
 	unsigned int u, v;
 
-	prp = para;
+	fieldPtr = para;
 
 	frameRate = para->frameRate;
 	screenWidth = para->screenWidth;
@@ -237,7 +237,7 @@ void InitBallSimulator(FIELD *para, const short *vect, int vnum, const char *msg
 	droptargetTrgSpd = para->droptargetTrgSpd * i / frameRate;
 	standupTrgSpd = para->standupTrgSpd * i / frameRate;
 
-	PickUpFirst(vect, vnum);
+	PickUpFirst(vect);
 
 	ball2Radius = ballRadius * 2;
 	ball2RadiusSquare = ball2Radius * ball2Radius;
@@ -258,7 +258,7 @@ void InitBallSimulator(FIELD *para, const short *vect, int vnum, const char *msg
 	persWidth = ((para->screenWidth / 2) << 18) / para->tanWidth;
 	persBall = ball2Radius * persWidth;
 
-	MakeupVectors(para, vect, vnum, msg);
+	MakeupVectors(para, vect);
 
 	gravityTable = 240;	/* 220, 200(new), 240, 270, 325 */
 	gravityRamp = 510;	/* 480, 580, 530(new), 810, 910, 1441 */
@@ -564,198 +564,190 @@ int MoveTestBall(int d)
 }
 
 /*----------------------------------------------/
-/						/
-/	Main Task Ball Simulator		/
-/						/
+/												/
+/	Main Task Ball Simulator					/
+/												/
 /----------------------------------------------*/
 void MainBallSimulator(void)
 {
-	BALL	*blp;
-	PLAYER	*ply;
-	int	i, j, k, lvl, ptr, ntr;
-	int	x, y, z, xx, yy, zz;
-	int	ll, l, aa, bb, bs;
-	int	xyz[3], xys[3], xss[8], yss[8];
-	int	mm, kx;
-
 	if(gameAnalogEna) {
-	flipper[0].sw = flipper[2].sw = SATURN_PAD_LEFT | SATURN_DIR_ALL;
-	flipper[3].sw = flipper[1].sw = SATURN_PAD_RIGHT | SATURN_PAD_ABCXYZ;
-	shooterSw = SATURN_PAD_ABCXYZ;
-	vibrSwLeft = 0;
-	vibrSwRight = 0;
-	}
-	else if(optionMenuPad[OPTION_NO_CONTROLLER]==1) {
-	flipper[0].sw = flipper[2].sw = SATURN_PAD_LEFT;
-	flipper[3].sw = flipper[1].sw = SATURN_PAD_RIGHT;
-	shooterSw = SATURN_PAD_RIGHT;
-	vibrSwLeft = SATURN_DIR_ALL;
-	vibrSwRight = SATURN_PAD_ABCXYZ;
-	}
-	else if(optionMenuPad[OPTION_NO_CONTROLLER]==2) {
-	flipper[0].sw = flipper[2].sw = SATURN_PAD_LEFT;
-	flipper[3].sw = flipper[1].sw = SATURN_PAD_RIGHT | SATURN_PAD_ABCXYZ;
-	shooterSw = SATURN_PAD_ABCXYZ;
-	vibrSwLeft = SATURN_DIR_ALL;
-	vibrSwRight = SATURN_DIR_ALL;
-	}
-	else {
-	flipper[0].sw = flipper[2].sw = SATURN_DIR_ALL;
-	flipper[3].sw = flipper[1].sw = SATURN_PAD_ABC | SATURN_PAD_XYZ;
-	shooterSw = SATURN_PAD_ABCXYZ;
-	vibrSwLeft = SATURN_PAD_LEFT;
-	vibrSwRight = SATURN_PAD_RIGHT;
+		flipper[0].sw = flipper[2].sw = SATURN_PAD_LEFT | SATURN_DIR_ALL;
+		flipper[3].sw = flipper[1].sw = SATURN_PAD_RIGHT | SATURN_PAD_ABCXYZ;
+		shooterSw = SATURN_PAD_ABCXYZ;
+		vibrSwLeft = 0;
+		vibrSwRight = 0;
+	} else if(optionMenuPad[OPTION_NO_CONTROLLER] == 1) {
+		flipper[0].sw = flipper[2].sw = SATURN_PAD_LEFT;
+		flipper[3].sw = flipper[1].sw = SATURN_PAD_RIGHT;
+		shooterSw = SATURN_PAD_RIGHT;
+		vibrSwLeft = SATURN_DIR_ALL;
+		vibrSwRight = SATURN_PAD_ABCXYZ;
+	} else if(optionMenuPad[OPTION_NO_CONTROLLER] == 2) {
+		flipper[0].sw = flipper[2].sw = SATURN_PAD_LEFT;
+		flipper[3].sw = flipper[1].sw = SATURN_PAD_RIGHT | SATURN_PAD_ABCXYZ;
+		shooterSw = SATURN_PAD_ABCXYZ;
+		vibrSwLeft = SATURN_DIR_ALL;
+		vibrSwRight = SATURN_DIR_ALL;
+	} else {
+		flipper[0].sw = flipper[2].sw = SATURN_DIR_ALL;
+		flipper[3].sw = flipper[1].sw = SATURN_PAD_ABC | SATURN_PAD_XYZ;
+		shooterSw = SATURN_PAD_ABCXYZ;
+		vibrSwLeft = SATURN_PAD_LEFT;
+		vibrSwRight = SATURN_PAD_RIGHT;
 	}
 
 	playTime++;
 	playTimeTotal++;
 
-	ply = &playerTab[playerNo];
-
-	if(flipperMask!=0 || tiltGo!=0) ntr = ptr = lvl = 0;
-	else	{
+	PLAYER *ply = &playerTab[playerNo];
+	int	lvl = 0;
+	int ptr = 0;
+	int ntr = 0;
+	if(flipperMask != 0 || tiltGo != 0) {
+		ntr = ptr = lvl = 0;
+	} else {
 		lvl = gamePadLevel;
 		ptr = gamePadTrigger;
 		ntr = gamePadRelese;
-		}
-
-	for(i=0; i<2; ++i)
-	{
-	if(flipperOnTime[i])
-		{ if(flipperOnTime[i]==DEMO_FLIPPER_TIME) ptr = flipper[i].sw;
-		flipperOnTime[i]--;
-		lvl = flipper[i].sw; }
 	}
 
-	j = 0;
-	blp = &ball[0];
-	for(i=0; i<ballMax; ++i)
-	{
-	if(blp->mode==MODE_BALL_READY) ;
-	else if(blp->mode==MODE_OUT_HOLE) ;
-	else j++;
-	blp++;
+	for(int i = 0; i < 2; ++i) {
+		if(flipperOnTime[i]) {
+			if(flipperOnTime[i] == DEMO_FLIPPER_TIME) ptr = flipper[i].sw;
+			flipperOnTime[i]--;
+			lvl = flipper[i].sw;
+		}
+	}
+
+	int j = 0;
+	BALL *blp = &ball[0];
+	for(int i = 0; i < ballMax; ++i) {
+		if(blp->mode == MODE_BALL_READY) ;
+		else if(blp->mode == MODE_OUT_HOLE) ;
+		else j++;
+		blp++;
 	}
 	ply->multiBalls = j;
 
 /*----------------------------------------------/
-/	Service Flippers.			/
-/	Rendering Flipper Motion Object		/
+/	Service Flippers.							/
+/	Rendering Flipper Motion Object				/
 /----------------------------------------------*/
-	for(i=0; i<FLIPPER_MAX; i++)
-	{
-	if(flipper[i].hl > 0) {
-		if(lvl & flipper[i].sw) flipper[i].spd = FLIPPER_SPEED_FRD;
-		else	{
-			flipper[i].spd = FLIPPER_SPEED_BWD; flipper[i].sound = 0;
+	for(int i = 0; i < FLIPPER_MAX; i++) {
+		if(flipper[i].hl > 0) {
+			if(lvl & flipper[i].sw) flipper[i].spd = FLIPPER_SPEED_FRD;
+			else {
+				flipper[i].spd = FLIPPER_SPEED_BWD; flipper[i].sound = 0;
 			}
-		if((ptr & flipper[i].sw)!=0 && flipper[i].sound==0) {
-			RingSfx(SFX_FLIPPER);
-			flipper[i].sound = 1;
+			if((ptr & flipper[i].sw)!=0 && flipper[i].sound==0) {
+				RingSfx(SFX_FLIPPER);
+				flipper[i].sound = 1;
 			}
-		if((ntr & flipper[i].sw)) {
-			RingSfx(SFX_FLIPPER_DOWN);
+			if((ntr & flipper[i].sw)) {
+				RingSfx(SFX_FLIPPER_DOWN);
 			}
-		j = flipper[i].new;
-		flipper[i].old = j;
-		j += flipper[i].spd;
-		k = j >> 10;
-		if(k >= FLIPPER_STEP) j = (FLIPPER_STEP << 10) - 1; 
-		else if(k < 0) j = 0;
-		flipper[i].new = j;
-		flipper[i].an = (j >> 10) | (i << 4);
+			int j = flipper[i].new;
+			flipper[i].old = j;
+			j += flipper[i].spd;
+			int k = j >> 10;
+			if(k >= FLIPPER_STEP) j = (FLIPPER_STEP << 10) - 1; 
+			else if(k < 0) j = 0;
+			flipper[i].new = j;
+			flipper[i].an = (j >> 10) | (i << 4);
 		}
 	}
 
 	blp = &ball[0];
-	for(i=0; i<ballMax; ++i)
-	{
-	b2bSpdX[i] = b2bSpdY[i] = 0;
+	for(int i = 0; i < ballMax; ++i) {
+		b2bSpdX[i] = b2bSpdY[i] = 0;
 /* 0.985:4034 1ST */
 /* 0.987:4042 2ND */
 /* 0.988:4047 3RD */
 /* 0.990:4055 4TH */
-	blp->xs = (blp->xs * 4055) >> 12;
-	blp->ys = (blp->ys * 4055) >> 12;
-	if(blp->mode == MODE_LOOP_SHOOTER) l = 5;
-	else if(blp->layer & 0xc0) l = 18; else l = 10;
-	Registance(&blp->xs, l);
-	Registance(&blp->ys, l);
-	Registance(&blp->zs, 30);
-	LimitValue(&blp->xs, SPEED_MAX_X);
-	LimitValue(&blp->ys, SPEED_MAX_Y);
-	LimitValue(&blp->zs, SPEED_MAX_Z);
-	LimitValue(&blp->xm, SPEED_MAX_X);
-	LimitValue(&blp->ym, SPEED_MAX_Y);
-	blp++;
+		blp->xs = (blp->xs * 4055) >> 12;
+		blp->ys = (blp->ys * 4055) >> 12;
+		int l = 0;
+		if(blp->mode == MODE_LOOP_SHOOTER) {
+			l = 5;
+		} else if(blp->layer & 0xc0) {
+			l = 18;
+		} else {
+			l = 10;
+		}
+		Registance(&blp->xs, l);
+		Registance(&blp->ys, l);
+		Registance(&blp->zs, 30);
+		LimitValue(&blp->xs, SPEED_MAX_X);
+		LimitValue(&blp->ys, SPEED_MAX_Y);
+		LimitValue(&blp->zs, SPEED_MAX_Z);
+		LimitValue(&blp->xm, SPEED_MAX_X);
+		LimitValue(&blp->ym, SPEED_MAX_Y);
+		blp++;
 	}
 
 	blp = &ball[0];
-	for(i=0; i<ballMax; ++i)
-	{
-	SetupOtherBallHit(i);
-	blp->vl = 0;
-	blp->xm = blp->xs;
-	blp->ym = blp->ys;
-	blp->svs = 0;
-	if(blp->mode==MODE_BALL_READY) l = 2; else l = DIF_COUNT_LOOP;
-	for(j=0; j<l; j++)
-		{
-		xx = blp->xm >> 1;
-		yy = blp->ym >> 1;
-		aa = xx * xx;
-		bb = yy * yy;
-		aa = Isqrt(aa + bb);
-		blp->vl += aa;
-		if(aa < DIF_BREAK_VALUE) break;
-		blp->cos = (xx << SINCOS_SHIFT) / aa;
-		blp->sin = (yy << SINCOS_SHIFT) / aa; 
-		blp->svs = aa >> (POSITION_SHIFT - 1);
-		ScanHit(blp);
-		ServiceSwitch(blp);
+	for(int i = 0; i < ballMax; ++i) {
+		SetupOtherBallHit(i);
+		blp->vl = 0;
+		blp->xm = blp->xs;
+		blp->ym = blp->ys;
+		blp->svs = 0;
+		int l;
+		if(blp->mode==MODE_BALL_READY) l = 2; else l = DIF_COUNT_LOOP;
+		for(int j = 0; j < l; j++) {
+			int xx = blp->xm >> 1;
+			int yy = blp->ym >> 1;
+			int aa = xx * xx;
+			int bb = yy * yy;
+			aa = Isqrt(aa + bb);
+			blp->vl += aa;
+			if(aa < DIF_BREAK_VALUE) break;
+			blp->cos = (xx << SINCOS_SHIFT) / aa;
+			blp->sin = (yy << SINCOS_SHIFT) / aa; 
+			blp->svs = aa >> (POSITION_SHIFT - 1);
+			ScanHit(blp);
+			ServiceSwitch(blp);
 		}
-	ServiceMagnaLock(blp);
-	ServiceMode(blp);
-	blp++;
+		ServiceMagnaLock(blp);
+		ServiceMode(blp);
+		blp++;
 	}
 
 	if(shoottingCounter > 0) shoottingCounter--;
 
 	blp = &ball[0];
-	for(i=0; i<ballMax; ++i)
-	{
-	blp->xs += b2bSpdX[i];
-	blp->ys += b2bSpdY[i];
-	LimitValue(&b2bSpdX[i], SPEED_MAX_X);
-	LimitValue(&b2bSpdY[i], SPEED_MAX_Y);
+	for(int i = 0; i < ballMax; ++i) {
+		blp->xs += b2bSpdX[i];
+		blp->ys += b2bSpdY[i];
+		LimitValue(&b2bSpdX[i], SPEED_MAX_X);
+		LimitValue(&b2bSpdY[i], SPEED_MAX_Y);
 
 /*	そっと戻す	*/
-	if(blp->yp >= (vrmaxY << POSITION_SHIFT) || blp->yp < (-vrmaxY << POSITION_SHIFT) ||
-		blp->xp < (-vrmaxX << POSITION_SHIFT) || blp->xp > (vrmaxX << POSITION_SHIFT))
-		{ 
-		exitBallCount++;
-		blp->mode = MODE_BALL_READY;
-		blp->shooterFlag = 0;
-		blp->vukDelay = 0;
-		blp->gravity = gravityTable;
-		blp->layer = _LAYER_0;
-		blp->xb = blp->xp = startBallX << POSITION_SHIFT;
-		blp->yb = blp->yp = startBallY << POSITION_SHIFT;
-		blp->zb = blp->zp = startBallZ << POSITION_SHIFT;
-		blp->xs = blp->ys = blp->zs = 0;
-		blp->xm = blp->ym = blp->zm = 0;
-		blp->holeNo = 0;
+		if(blp->yp >= (vrmaxY << POSITION_SHIFT) || blp->yp < (-vrmaxY << POSITION_SHIFT) ||
+			blp->xp < (-vrmaxX << POSITION_SHIFT) || blp->xp > (vrmaxX << POSITION_SHIFT)) { 
+			exitBallCount++;
+			blp->mode = MODE_BALL_READY;
+			blp->shooterFlag = 0;
+			blp->vukDelay = 0;
+			blp->gravity = gravityTable;
+			blp->layer = _LAYER_0;
+			blp->xb = blp->xp = startBallX << POSITION_SHIFT;
+			blp->yb = blp->yp = startBallY << POSITION_SHIFT;
+			blp->zb = blp->zp = startBallZ << POSITION_SHIFT;
+			blp->xs = blp->ys = blp->zs = 0;
+			blp->xm = blp->ym = blp->zm = 0;
+			blp->holeNo = 0;
 		}
-	if(blp->psychoDelay) {
-		blp->psychoDelay--;
-		if(blp->psychoDelay==0) {
-			RingSfx(SFX_PSYCHO_SAVE);
-			if(Rand() & 0x400) j = 3400; else j = -3400;
-			blp->ym = blp->ys = 7500;
-			blp->xs += j;
+		if(blp->psychoDelay) {
+			blp->psychoDelay--;
+			if(blp->psychoDelay==0) {
+				RingSfx(SFX_PSYCHO_SAVE);
+				if(Rand() & 0x400) j = 3400; else j = -3400;
+				blp->ym = blp->ys = 7500;
+				blp->xs += j;
 			}
 		}
-	blp++;
+		blp++;
 	}
 }
 
@@ -791,13 +783,11 @@ static void SetupOtherBallHit(int my)
 }
 
 /*----------------------------------------------/
-/						/
-/	Rendering Motion Object			/
-/	A Drop Target				/
-/	A Ball					/
-/	A Flipper				/
-/	A Score					/
-/						/
+/	Rendering Motion Object						/
+/		A Drop Target							/
+/		A Ball									/
+/		A Flipper								/
+/		A Score									/
 /----------------------------------------------*/
 void BallSimulatorMotionObjects(void)
 {
@@ -806,7 +796,7 @@ void BallSimulatorMotionObjects(void)
 	if(dropTargetMax) {
 		for(int i = 0; i < dropTargetMax; ++i) {
 			if(ply->dropTargetEnable[i]) {
-				MobjDropTarget(prp->dtpX[i], prp->dtpY[i], i);
+				MobjDropTarget(fieldPtr->dtpX[i], fieldPtr->dtpY[i], i);
 			}
 		}
 	}
@@ -830,14 +820,14 @@ void BallSimulatorMotionObjects(void)
 	for(int i = 0; i < 2; ++i) {
 		if(slingShotTurnOn[i]) {
 			slingShotTurnOn[i]--;
-			MobjSlingShot(prp->slingShotPosX[i], prp->slingShotPosY[i], i);
+			MobjSlingShot(fieldPtr->slingShotPosX[i], fieldPtr->slingShotPosY[i], i);
 		}
 	}
 
 	for(int i = 0; i < 3; ++i) {
 		if(jetBumperTurnOn[i]) {
 			jetBumperTurnOn[i]--;
-			MobjJetBumper(prp->jetBumperPosX[i], prp->jetBumperPosY[i], i);
+			MobjJetBumper(fieldPtr->jetBumperPosX[i], fieldPtr->jetBumperPosY[i], i);
 		}
 	}
 
@@ -854,10 +844,10 @@ void BallSimulatorMotionObjects(void)
 		}
 	}
 
-	MobjFlipper(prp->fpX[0], prp->fpY[0], flipper[0].an);
-	MobjFlipper(prp->fpX[1], prp->fpY[1], flipper[1].an);
-	if(flipper[2].hl > 0) MobjFlipper(prp->fpX[2], prp->fpY[2], flipper[2].an + 6);
-	if(flipper[3].hl > 0) MobjFlipper(prp->fpX[3], prp->fpY[3], flipper[3].an + 6);
+	MobjFlipper(fieldPtr->fpX[0], fieldPtr->fpY[0], flipper[0].an);
+	MobjFlipper(fieldPtr->fpX[1], fieldPtr->fpY[1], flipper[1].an);
+	if(flipper[2].hl > 0) MobjFlipper(fieldPtr->fpX[2], fieldPtr->fpY[2], flipper[2].an + 6);
+	if(flipper[3].hl > 0) MobjFlipper(fieldPtr->fpX[3], fieldPtr->fpY[3], flipper[3].an + 6);
 
 	ServicePlayerInfo(&playerTab[0]);
 }
@@ -1113,7 +1103,7 @@ static void AttributeReactions(BALL *blp, int f)
 /*		j *= 430; */
 /*		j *= 380; */
 /*		j *= 290; */
-		j *= prp->flipperSpdFactor[i];
+		j *= fieldPtr->flipperSpdFactor[i];
 		j >>= 8;
 		a = dy;
 		if(dy < 0) dy = -dy;
@@ -1132,10 +1122,10 @@ static void AttributeReactions(BALL *blp, int f)
 					{
 			/*	j = -2950;	*/
 			/*	j = -2300;	*/
-			k = (a * prp->flipperRengeFactor[i]) / flipper[i].hl;
-			j = prp->flipperBlurFactor[i];
+			k = (a * fieldPtr->flipperRengeFactor[i]) / flipper[i].hl;
+			j = fieldPtr->flipperBlurFactor[i];
 			k += ((unsigned int)Rand() % j) - (j >> 1); /* オフセット */
-			k += prp->flipperOffsetFactor[i];
+			k += fieldPtr->flipperOffsetFactor[i];
 			SinCos(k, &sico[0]);
 			cos2 = (x * sico[1] + y * sico[0]) >> SINCOS_SHIFT;
 			sin2 = (y * sico[1] - x * sico[0]) >> SINCOS_SHIFT;

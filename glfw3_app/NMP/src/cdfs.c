@@ -285,7 +285,7 @@ void PlayCD(int tno1, int tno2)
 /*------------------------------------------------------/
 /	バックアップ関係				/
 /------------------------------------------------------*/
-int ProbeBuckupMemory(void)
+int ProbeBackupMemory(void)
 {
 #if 0
 	BupConfig	cf[3];

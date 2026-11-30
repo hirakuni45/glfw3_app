@@ -11,6 +11,7 @@ TARGET		=	nmp
 
 # 'debug' or 'release'
 BUILD		=	release
+# BUILD		=	debug
 
 VPATH		=	../common src
 

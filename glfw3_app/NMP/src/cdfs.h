@@ -15,7 +15,7 @@ void ReadFile(const char *name, void *dst);
 void LaunchResource(const char *name);
 void ServiceAudioCD(void);
 void PlayCD(int, int);
-int ProbeBuckupMemory(void);
+int ProbeBackupMemory(void);
 void ReadBackupSystem(void);
 void WriteBackupSystem(void);
 

@@ -13,7 +13,7 @@
 int PrintAverage(char *, int n);
 void InitVibration(void);
 void ServiceVibration(void);
-void InitBallSimulator(FIELD *para, const short *vect, int vnum, const char *msg);
+void InitBallSimulator(const FIELD *para, const short *vect);
 void MainBallSimulator(void);
 void BallSimulatorMotionObjects(void);
 void Perspective(const int *xyz, int *xys);

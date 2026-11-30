@@ -48,14 +48,14 @@ void ExitVsync(void);
 
 extern volatile uint32_t clutTransBit;
 extern volatile uint32_t clutTransMask;
-extern volatile unsigned short padLevel[2], padTriggerP[2], padTriggerN[2], padStatus[2];
-extern volatile unsigned short padOnlyLevel[2], padOnlyTriggerP[2], padOnlyTriggerN[2];
-extern volatile unsigned short mouseLevel, mouseTriggerP, mouseTriggerN;
-extern volatile unsigned short analogEna[2], analogX[2], analogY[2], analogL[2], analogR[2];
-extern volatile short mouseDx, mouseDy, mouseBl, mouseEna;
-extern volatile short mouseX, mouseY, mouseB, mouseT;
+extern volatile uint16_t padLevel[2], padTriggerP[2], padTriggerN[2], padStatus[2];
+extern volatile uint16_t padOnlyLevel[2], padOnlyTriggerP[2], padOnlyTriggerN[2];
+extern volatile uint16_t mouseLevel, mouseTriggerP, mouseTriggerN;
+extern volatile uint16_t analogEna[2], analogX[2], analogY[2], analogL[2], analogR[2];
+extern volatile int16_t mouseDx, mouseDy, mouseBl, mouseEna;
+extern volatile int16_t mouseX, mouseY, mouseB, mouseT;
 extern volatile uint32_t vsyncCounter;
-extern volatile char slaveSync;
+extern volatile uint16_t slaveSync;
 
 extern char soundDrive;
 extern char soundSeq;

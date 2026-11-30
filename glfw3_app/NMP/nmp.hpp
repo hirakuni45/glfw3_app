@@ -242,10 +242,12 @@ namespace app {
 
 		void create_line_map() noexcept
 		{
+#if 0
 			line_map_.clear();
 			for(uint32_t i = 0; i < mobj_line_idx_last_; ++i) {
 				line_map_.emplace(mobj_line_pad_[i].c, i);
 			}
+#endif
 		}
 
 		void render_mobj(const MOBJ& mobj, uint32_t idx) noexcept
@@ -270,6 +272,7 @@ namespace app {
 				dx = 0x100;
 			}
 
+#if 0
 			auto mit = line_map_.find(idx);
 			if(mit != line_map_.end()) {
 				for(uint32_t i = mit->second; i < mobj_line_idx_last_; ++i) {
@@ -279,6 +282,7 @@ namespace app {
 					}
 				}
 			}
+#endif
 
 			const uint32_t* clut_org = GetCLUT();
 			clut_org += mobj.color;
@@ -325,13 +329,10 @@ namespace app {
 				}
 				for(int x = xt; x < xe; ++x) {
 					if(x >= 0 && x < fb_width_) {
-						uint8_t idx = 0;
+						uint8_t idx = src[dxx >> 8];
 						if(mobj.mode == 0) {  // 16 color
-							idx = src[dxx >> 8];
 							if((dxx & 0x80) == 0) idx >>= 4;
-							idx &= 0xf;
-						} else {  // 256 color
-							idx = src[dxx >> 8];
+							else idx &= 0xf;
 						}
 						uint32_t c = clut_org[idx];
 						if(idx != 0) {

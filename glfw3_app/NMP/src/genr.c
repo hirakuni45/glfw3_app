@@ -967,18 +967,21 @@ static void InitGameValues(void)
 
 int ServiceGeneralRule(void)
 {
-	int	i, j, k, f;
-	char	*ptr, sct[12];
-	PLAYER	*ply;
+	int	i, j, k;
+	char sct[12];
 
 	Rand();
 
-	f = 0;
-
-	ply = &playerTab[playerNo];
-
+	PLAYER *ply = &playerTab[playerNo];
 	ServiceBGM(ply);
-
+#if 0
+	static short genModeLast = 0;
+	if(genModeLast != generalMode) {
+		printf("GenMode: %d\n", generalMode);
+		genModeLast = generalMode;
+	}
+#endif
+	int f = 0;
 	switch(generalMode)
 	{
 	case GMODE_GAME_INIT:
@@ -994,12 +997,12 @@ int ServiceGeneralRule(void)
 		tiltFlag = 0;
 		tiltGo = 0;
 		j = ply->tableNo * 8;
-		for(i=0; i<8; ++i) {
-		k = roundEndLiteTables[j];
-		if(k >= 0) lightCommand[k] = LIGHT_TURN_OFF;
-		j++;
+		for(int i = 0; i < 8; ++i) {
+			k = roundEndLiteTables[j];
+			if(k >= 0) lightCommand[k] = LIGHT_TURN_OFF;
+			j++;
 		}
-		for(i=0; i<4; ++i) diagInfoTab[i] = -1;
+		for(int i = 0; i < 4; ++i) diagInfoTab[i] = -1;
 		commingTimer = 0;
 		loopBonusTimer = 0;
 		soulTask = 0;
@@ -1036,7 +1039,7 @@ int ServiceGeneralRule(void)
 		ply->superKickbackReady = 0;
 		ply->roundGoNo = 0;
 		ply->multiBallGo = 0;
-		for(i=0; i<8; ++i) ply->dropTargetEnable[i] = 1;
+		for(int i = 0; i < 8; ++i) ply->dropTargetEnable[i] = 1;
 /*		for(i=0; i<8; ++i) ply->standUpFlag[i] = 0;
 		for(i=0; i<8; ++i) ply->dropTargetFlag[i] = 0;
 */
@@ -1052,8 +1055,9 @@ int ServiceGeneralRule(void)
 			TurnIntoDark(256);
 			SetInfomations(INFO_ANIME_PLAYER, 10);
 			generalMode = GMODE_PLAYER_READY;
-			}
-		else	generalMode = GMODE_SHOOT_READY;
+		} else {
+			generalMode = GMODE_SHOOT_READY;
+		}
 		break;
 	case GMODE_SHOOT_READY:
 		if(demoPlayEnable) ply->shooterEnable = 1;
@@ -1077,45 +1081,44 @@ int ServiceGeneralRule(void)
 			SetInfomations(INFO_ANIME_TILT, 11);
 			generalMode = GMODE_TURN_TILT;
 			tiltGo = 1;
-			}
-		if((gamePadTrigger & SATURN_PAD_Z)!=0 && debugEnable!=0)
+		}
+		if((gamePadTrigger & SATURN_PAD_Z) != 0 && debugEnable != 0) {
 			CreatePowerSelectList(ply, 1);
+		}
 		k = powerItemList[0];
 		infoText[0] = powerSelectTables[k].txt;
 		k = powerItemList[1];
 		infoText[1] = powerSelectTables[k].txt;
 
 		if(gamePadTrigger & shooterSw) { 
-		lightAnimePtr = liteBLK2;
-		freezeTimer = frameRate * 20;
-		i = powerItemList[infoValue];
-		infoText[0] = mysteryLitText[i];	
-		SetInfomations(INFO_ANIME_POWER_TITLE, 10);
-		ServiceMysteryItem(ply, i);
-		if(powerSelectTables[i].m) powerSelectTables[i].flag = -1;
-		generalMode = GMODE_SHOOTER_WAIT;
-		}
-		else if(tiltFlag) {
-		ply->shooterEnable = 1;
-		generalMode = GMODE_PLAY_GAME;
+			lightAnimePtr = liteBLK2;
+			freezeTimer = frameRate * 20;
+			i = powerItemList[infoValue];
+			infoText[0] = mysteryLitText[i];	
+			SetInfomations(INFO_ANIME_POWER_TITLE, 10);
+			ServiceMysteryItem(ply, i);
+			if(powerSelectTables[i].m) powerSelectTables[i].flag = -1;
+			generalMode = GMODE_SHOOTER_WAIT;
+		} else if(tiltFlag) {
+			ply->shooterEnable = 1;
+			generalMode = GMODE_PLAY_GAME;
 		}
 		break;
 	case GMODE_PLAY_GAME:
-		if((gamePadTrigger & SATURN_PAD_Z)!=0 && debugEnable!=0)
+		if((gamePadTrigger & SATURN_PAD_Z) != 0 && debugEnable != 0) {
 			nextStageEnable = 1;
+		}
 		ServiceBallSaver(ply);
 		if(tiltFlag) {
 			ply->vukEnable = 1;
 			SetInfomations(INFO_ANIME_TILT, 11);
 			generalMode = GMODE_TURN_TILT;
 			tiltGo = 1;
-			}
-		else if(dangerFlag) {
+		} else if(dangerFlag) {
 			SetInfomations(INFO_DIAG_DANGER, 1);
 			dangerFlag = 0;
-			}
-		if(realmsEnable!=0 && nextStageEnable!=0
-			&& ply->roundGoNo==0 && ply->multiBallGo==0) {
+		}
+		if(realmsEnable!=0 && nextStageEnable != 0 && ply->roundGoNo == 0 && ply->multiBallGo == 0) {
 			if(ply->tableNo==0) i = DIVERTER2_TRUE;
 			else i = DIVERTER1_TRUE;
 			ply->gateEnable[i] = 0;
@@ -1126,67 +1129,64 @@ int ServiceGeneralRule(void)
 				commingTimer = 2976;
 				SetInfomations(i, 5);
 				generalMode = GMODE_NEXT_STAGE;
-				}
-			} else {
+			}
+		} else {
 			if(ply->tableNo==0) i = DIVERTER2_TRUE;
 			else i = DIVERTER1_TRUE;
 			ply->gateEnable[i] = 1;
 			ply->gateEnable[i+1] = 0;
-			}
+		}
 		if(trialEnable | geEnable) {
-		if(trialTimer) trialTimer--;
-		else	{
-			commingTimer = 2976;
-			SetInfomations(INFO_ANIME_SOON, 11);
-			generalMode = GMODE_COMING_SOON;
+			if(trialTimer) {
+				trialTimer--;
+			} else {
+				commingTimer = 2976;
+				SetInfomations(INFO_ANIME_SOON, 11);
+				generalMode = GMODE_COMING_SOON;
 			}
 		}
 		break;
 	case GMODE_BALL_LOST:
 		if(trialEnable | geEnable) {
-		commingTimer = 2976;
-		SetInfomations(INFO_ANIME_SOON, 11);
-		generalMode = GMODE_COMING_SOON;
-		}
-		else if(infoNo < 0) {
-		AddScore(ply->score, roundValue);
-		if(ply->bonusHoldEnable==0) {
-			ply->bonusMultiCount = 0;
-			PresetScore(ply->outHoleBonus, scoreConst[SCORE_001M]);	
+			commingTimer = 2976;
+			SetInfomations(INFO_ANIME_SOON, 11);
+			generalMode = GMODE_COMING_SOON;
+		} else if(infoNo < 0) {
+			AddScore(ply->score, roundValue);
+			if(ply->bonusHoldEnable==0) {
+				ply->bonusMultiCount = 0;
+				PresetScore(ply->outHoleBonus, scoreConst[SCORE_001M]);	
 			}
-		lightAnimePtr = liteLTA;
-		if(ply->extraBallCycle) generalMode = GMODE_EXTRA_BALL;
-		else if(ply->ballInPlay >= ply->ballMax) {
-			if(realmsEnable) {
-				SetInfomations(INFO_ANIME_GAMEOVER, 10);
-				generalMode = GMODE_GAME_OVER;
+			lightAnimePtr = liteLTA;
+			if(ply->extraBallCycle) generalMode = GMODE_EXTRA_BALL;
+			else if(ply->ballInPlay >= ply->ballMax) {
+				if(realmsEnable) {
+					SetInfomations(INFO_ANIME_GAMEOVER, 10);
+					generalMode = GMODE_GAME_OVER;
+				} else if((infoNumber = InstallScore(ply)) <= 5) { 
+					nameTextPos = 0;
+					nameText[0] = 'A';
+					commingTimer = 2976;
+					SetInfomations(INFO_ANIME_NAME_ENTRY, 10);
+					generalMode = GMODE_NAME_ENTRY;
+				} else {
+					replayTimer = 10 * frameRate;
+					infoText[0] = "SEARCH AGAIN #";
+					infoNumber = replayTimer / frameRate;
+					SetInfomations(INFO_ANIME_REPLAY, 10);
+					generalMode = GMODE_GAME_REPLAY;
 				}
-			else if((infoNumber = InstallScore(ply)) <= 5) { 
-				nameTextPos = 0;
-				nameText[0] = 'A';
-				commingTimer = 2976;
-				SetInfomations(INFO_ANIME_NAME_ENTRY, 10);
-				generalMode = GMODE_NAME_ENTRY;
+			} else {
+				ply->ballInPlay++;
+				ply->extraBallCount = 0;
+				ply->extraBallCycle = 0;
+				if(optionMenuPad[OPTION_NO_PLAYER] != 0 && trialEnable == 0 && geEnable == 0) {
+					playerSwap = 1;
 				}
-			else	{
-				replayTimer = 10 * frameRate;
-				infoText[0] = "SEARCH AGAIN #";
-				infoNumber = replayTimer / frameRate;
-				SetInfomations(INFO_ANIME_REPLAY, 10);
-				generalMode = GMODE_GAME_REPLAY;
-				}
+				generalMode = GMODE_PLAY_INIT;
 			}
-		else	{
-			ply->ballInPlay++;
-			ply->extraBallCount = 0;
-			ply->extraBallCycle = 0;
-		if(optionMenuPad[OPTION_NO_PLAYER]!=0 && trialEnable==0 && geEnable==0)
-				playerSwap = 1;
-			generalMode = GMODE_PLAY_INIT;
-			}
-		}
-		else {
-		if(vsyncCounter & 8) RingSfx(SFX_SACRIFICIAL_DRUMS);
+		} else {
+			if(vsyncCounter & 8) RingSfx(SFX_SACRIFICIAL_DRUMS);
 		}
 		break;
 	case GMODE_EXTRA_BALL:
@@ -1827,49 +1827,52 @@ static void ServiceBallSaver(PLAYER *ply)
 
 	f = ply->ballSaveFlag;
 	ply->ballSaveFlag = 0;
-	if(ply->switchTotal < (FREEZE_SWITCH * ply->ballSaveLimit))
+	if(ply->switchTotal < (FREEZE_SWITCH * ply->ballSaveLimit)) {
 		ply->ballSaveFlag = 1;
-	if(freezeTimer) {
-	if(psychoSaveDelay==0) freezeTimer--;
-	ply->ballSaveFlag = 1;
 	}
 
-	if(ply->ballSaveFlag==0 && f!=0)
+	if(freezeTimer) {
+		if(psychoSaveDelay == 0) freezeTimer--;
+		ply->ballSaveFlag = 1;
+	}
+
+	if(ply->ballSaveFlag == 0 && f!=0) {
 		ply->ballSaveAdd = ply->ballSaveLimit - ply->multiBalls;
+	}
 
 	if(ply->ballSaveFlag) {
-	lightCommand[LITE_SHOOT_AGAIN] = LIGHT_TURN_BLINK;
-	if(ply->multiBalls==0 && ply->ballSaveLimit==1 && ply->ballSaveAdd==0
+		lightCommand[LITE_SHOOT_AGAIN] = LIGHT_TURN_BLINK;
+		if(ply->multiBalls==0 && ply->ballSaveLimit==1 && ply->ballSaveAdd==0
 			&& infoNo!=INFO_ANIME_FREEZE && psychoSaveDelay==0
 			&& ply->multiBallCount==0) {
-		SetInfomations(INFO_ANIME_FREEZE, 9);
-		psychoSaveDelay = 2 * frameRate;
+			SetInfomations(INFO_ANIME_FREEZE, 9);
+			psychoSaveDelay = 2 * frameRate;
+		} else if(ply->multiBalls < ply->ballSaveLimit && ply->ballSaveLimit > 1 && ply->multiBallCount==0) {
+			AddPlayerBall();
 		}
-	else if(ply->multiBalls < ply->ballSaveLimit && ply->ballSaveLimit > 1
-		&& ply->multiBallCount==0) AddPlayerBall();
-	}
-	else if(ply->extraBallCycle)
+	} else if(ply->extraBallCycle) {
 		lightCommand[LITE_SHOOT_AGAIN] = LIGHT_TURN_ON;
-	else	lightCommand[LITE_SHOOT_AGAIN] = LIGHT_TURN_OFF;
+	} else {
+		lightCommand[LITE_SHOOT_AGAIN] = LIGHT_TURN_OFF;
+	}
 
-	if(ply->ballSaveFlag==0 && psychoSaveDelay==0
-		&& ply->multiBallCount==0) {
-	if(ply->ballSaveAdd > 0) {
-		if(AddPlayerBall()) ply->ballSaveAdd--;
-		}
-	else if(ply->multiBalls==0) {
-		if(ply->roundGoNo==0 && ply->multiBallGo==0) {
-			generalMode = GMODE_BALL_LOST;
-			infoText[5] = bonusMultiTexts[ply->bonusMultiCount];
-			CreateInfoScore(ply->outHoleBonus);
+	if(ply->ballSaveFlag==0 && psychoSaveDelay==0 && ply->multiBallCount==0) {
+		if(ply->ballSaveAdd > 0) {
+			if(AddPlayerBall()) ply->ballSaveAdd--;
+		} else if(ply->multiBalls==0) {
+			if(ply->roundGoNo==0 && ply->multiBallGo==0) {
+				generalMode = GMODE_BALL_LOST;
+				infoText[5] = bonusMultiTexts[ply->bonusMultiCount];
+				CreateInfoScore(ply->outHoleBonus);
 
-			ResetScore(roundValue);
-			if(ply->bonusMultiCount >= 8) j = 7;
-			else j = bonusMultiTables[ply->bonusMultiCount];
-			for(i=0; i<j; ++i)
-				AddScore(roundValue, ply->outHoleBonus);
-		infoText[6] = CreateInfoScores(loopBonusScore, roundValue);
-			SetInfomations(INFO_ANIME_BONUS_END, 9);
+				ResetScore(roundValue);
+				if(ply->bonusMultiCount >= 8) j = 7;
+				else j = bonusMultiTables[ply->bonusMultiCount];
+				for(int i = 0; i < j; ++i) {
+					AddScore(roundValue, ply->outHoleBonus);
+				}
+				infoText[6] = CreateInfoScores(loopBonusScore, roundValue);
+				SetInfomations(INFO_ANIME_BONUS_END, 9);
 			}
 		}
 	}
@@ -1877,15 +1880,16 @@ static void ServiceBallSaver(PLAYER *ply)
 	if(ply->multiBallCount) {
 		if(ply->tableNo==0) {
 			if(AddLoopShooter()) ply->multiBallCount--;
-			}
-		else	{
+		} else {
 			if(AddPlayerBall()) ply->multiBallCount--;
-			}
 		}
+	}
 
 	if(psychoSaveDelay) {
-	psychoSaveDelay--;
-	if(psychoSaveDelay==0) AddPsychoSave();
+		psychoSaveDelay--;
+		if(psychoSaveDelay==0) {
+			AddPsychoSave();
+		}
 	}
 }
 
@@ -2674,27 +2678,25 @@ void ServiceMysteryRound(PLAYER *ply)
 	ply->roundGoNo = 0;
 }
 
-
 void ServiceStatus(void)
 {
-	int	i, j, f;
-	PLAYER	*ply;
+	PLAYER *ply = &playerTab[playerNo];
 
-	ply = &playerTab[playerNo];
-
+	int f;
 	if(slaveTaskNo >= 20 && slaveTaskNo <= 25) f = 0; else f = 1;
 
-	if((gamePadTrigger & SATURN_PAD_A)!=0 && f==1) {
-	InitPlayingManual(ply->tableNo);
-	MainPlayingManual();
-	if(ply->multiBallGo) SetDiffAnime(ply->tableNo);
-	return;
+	if((gamePadTrigger & SATURN_PAD_A) != 0 && f == 1) {
+		InitPlayingManual(ply->tableNo);
+		MainPlayingManual();
+		if(ply->multiBallGo) SetDiffAnime(ply->tableNo);
+		return;
 	}
 
-	j = infoTextNo;
+	short j = infoTextNo;
 	infoTextNo = 0;
-	if((vsyncCounter & 31) < 27)
+	if((vsyncCounter & 31) < 27) {
 		MobjInfoTexts(320, 40, 1, "INTERMISSION");
+	}
 	CreateInfoScore(ply->jackpot);
 	MobjInfoTexts(320, 60+35*1, 3, "JACKPOT VALUE: @");
 	infoNumber = ply->extraBallCycle;
@@ -2707,26 +2709,27 @@ void ServiceStatus(void)
 	MobjInfoTexts(320, 60+35*5, 3, "RAMP SHOT: #");
 
 	MobjInfoTexts(320, 70+35*6, 3, "MYSTERY AWARDS:");
-	i = 0;
+	int i = 0;
 	if(ply->playField2xEnable) {
-	StatusSub(i, 70+35*7, "2X PLAYFIELD."); i++;
+		StatusSub(i, 70+35*7, "2X PLAYFIELD."); i++;
 	}
 	if(ply->longerTimerEnable) {
-	StatusSub(i, 70+35*7, "LONGER TIMER."); i++;
+		StatusSub(i, 70+35*7, "LONGER TIMER."); i++;
 	}
 	if(ply->bonusHoldEnable) {
-	StatusSub(i, 70+35*7, "BONUS HOLD."); i++;
+		StatusSub(i, 70+35*7, "BONUS HOLD."); i++;
 	}
 	if(ply->superKickbackReady) {
-	StatusSub(i, 70+35*7, "SUPER KICKBACK."); i++;
+		StatusSub(i, 70+35*7, "SUPER KICKBACK."); i++;
 	}
 	if(ply->superJetsEnable) {
-	StatusSub(i, 70+35*7, "SUPER JETS."); i++;
+		StatusSub(i, 70+35*7, "SUPER JETS."); i++;
 	}
 	infoTextNo = j;
 
-	if((vsyncCounter & 31) < 27 && f==1)
+	if((vsyncCounter & 31) < 27 && f == 1) {
 		MobjInfoTexts(320, 70+35*10, 3, "PRESS A BUTTON FOR INSTRUCTION");
+	}
 }
 
 static void StatusSub(int i, int y, char *s)
@@ -2739,31 +2742,25 @@ static void StatusSub(int i, int y, char *s)
 
 static void ServiceBGM(PLAYER *ply)
 {
-	int	i, j;
-
 	if(optionMenuPad[OPTION_NO_BGM]==0) return; 
 	if(trialEnable!=0 && cdTrackStyle!=0) return;
 
 	if(multiBallGoOld!=0 && ply->multiBallGo==0) {
-		PlayCD(audioIndexTables[ply->tableNo * 5 + 0],
-		       audioIndexTables[ply->tableNo * 5 + 1]);
+		PlayCD(audioIndexTables[ply->tableNo * 5 + 0], audioIndexTables[ply->tableNo * 5 + 1]);
+	} else if(roundGoNoOld!=0 && ply->roundGoNo==0) {
+		if(ply->multiBallReady!=0 && ply->multiBallEnable!=0) {
+			PlayCD(-1, audioIndexTables[ply->tableNo * 5 + 2]);
+		} else {
+			PlayCD(audioIndexTables[ply->tableNo * 5 + 0], audioIndexTables[ply->tableNo * 5 + 1]);
 		}
-	else if(roundGoNoOld!=0 && ply->roundGoNo==0) {
-	if(ply->multiBallReady!=0 && ply->multiBallEnable!=0) {
-		PlayCD(-1, audioIndexTables[ply->tableNo * 5 + 2]);
-		}
-	else	{
-		PlayCD(audioIndexTables[ply->tableNo * 5 + 0],
-		       audioIndexTables[ply->tableNo * 5 + 1]);
-		}
+	} else if(multiBallGoOld==0 && ply->multiBallGo!=0) {
+		PlayCD( audioIndexTables[ply->tableNo * 5 + 3], audioIndexTables[ply->tableNo * 5 + 4]);
 	}
-	else if(multiBallGoOld==0 && ply->multiBallGo!=0)
-		PlayCD( audioIndexTables[ply->tableNo * 5 + 3],
-			audioIndexTables[ply->tableNo * 5 + 4]);
 	if(ply->multiBallEnable) {
-	if(multiBallReadyOld==0 && ply->multiBallReady!=0)
-		PlayCD(-1, audioIndexTables[ply->tableNo * 5 + 2]);
-	multiBallReadyOld = ply->multiBallReady;
+		if(multiBallReadyOld==0 && ply->multiBallReady!=0) {
+			PlayCD(-1, audioIndexTables[ply->tableNo * 5 + 2]);
+		}
+		multiBallReadyOld = ply->multiBallReady;
 	}
 	multiBallGoOld = ply->multiBallGo;
 	roundGoNoOld = ply->roundGoNo;
