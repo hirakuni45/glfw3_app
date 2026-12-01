@@ -265,8 +265,14 @@ namespace app {
 			uint32_t dy;
 			uint32_t dx;
 			if(mobj.flip & 1) {
+				if(mobj.v == 0 || mobj.h == 0) {
+					return;
+				}
 				dy = (sy << 8) / mobj.v;
 				dx = (sx << 8) / mobj.h;
+				if((sx << 8) <= dx || (sy << 8) <= dy) {
+					return;
+				}
 			} else {
 				dy = 0x100;
 				dx = 0x100;

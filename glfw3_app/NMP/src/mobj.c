@@ -326,7 +326,7 @@ void SetupObjectPolygon(POINT *pt, int c)
 void SetupResizeObject(MOBJ *obj, int xs, int ys)
 {
 	if(obj == NULL) return;
-	if(xs <= 1 || ys <= 1) return;
+	if(xs <= 0 || ys <= 0) return;
 
 	MOBJ tmp;
 
