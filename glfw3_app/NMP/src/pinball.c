@@ -600,7 +600,6 @@ static void EntryGameInit(void)
 	InstallMotionObject("SHOT", &slingAnime);
 	InstallMotionObject("JETS", &jetsAnime);
 	InstallMotionObject("PR16", &infoAnime);
-printf("infoAnime: %u\n", infoAnime.mobjNum);
 	InstallMotionObject("PLFO", &ifonAnime);
 	Install16ColorObject(&info2Anime);
 	clutIdxMOBJ = 240 + 256;

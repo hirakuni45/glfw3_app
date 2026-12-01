@@ -2989,7 +2989,7 @@ void MobjInfo(int x, int y, int no, int sx, int sy)
 
 void MobjArrow(int idx)
 {
-	if(optionMenuPad[OPTION_NO_ARROW]==0) return;
+	if(optionMenuPad[OPTION_NO_ARROW] == 0) return;
 
 	idx += idx;
 	int x = infoArrowTables[idx];
@@ -3830,21 +3830,17 @@ void ExtractBitFrame(int *in)
 
 void Install16ColorObject(ANIME *anm)
 {
-	MOBJ	*mobj;
-	unsigned short	*dst;
-	int	i;
-
 	anm->x = 256;		/* size of X */
 	anm->y = 96;		/* size of Y */
 	anm->count = 4;		/* 4 bits per pixel */
 	InstallMotionObject(NULL, anm);
 
-	mobj = anm->mobj;
+	MOBJ *mobj = anm->mobj;
 	mobj->color = 0;
-	dst = (unsigned short *)get_VDP1_VRAM_TOP();
-	dst += ((unsigned short)mobj->chaptr) << 2;
+	uint16_t *dst = (uint16_t *)get_VDP1_VRAM_TOP();
+	dst += mobj->chaptr << 2;
 	color4Address = dst;
-	for(i=0; i<((256 * 96)>>2); ++i) *dst++ = 0;
+	for(int i = 0; i < ((256 * 96)>>2); ++i) *dst++ = 0;
 }
 
 static void InitMultiInfo(void)
@@ -3861,12 +3857,11 @@ static void ServiceMultiInfo(void)
 		int k = multiInfoPriori[multiInfoGet];
 		int f = 0;
 		if(infoNo >= 0 && infoPriority < k) f = 1;
-		if(infoNo < 0 || f != 0)	{
+		if(infoNo < 0 || f != 0) {
 			SetInfomations(j, k);
 			multiInfoTables[multiInfoGet] = -1;
 			multiInfoGet++;
 			multiInfoGet &= (INFO_MULTI_MAX - 1);
-			printf("  Exit0: ServiceMultiInfo...\n");
 			return;
 		}
 	}
