@@ -9,7 +9,6 @@
 */
 //=========================================================================//
 #include <format>
-#include <map>
 #include "main.hpp"
 #include "utils/i_scene.hpp"
 #include "utils/director.hpp"
@@ -30,22 +29,10 @@
 #include "src/saturn.h"
 #include "nmp_core.hpp"
 
-static constexpr uint32_t mobj_pad_max_ = 512;
+static constexpr uint32_t mobj_pad_max_ = 1024;
 static uint32_t mobj_idx_pos_ = 0;
 static uint32_t mobj_idx_last_ = 0;
 static MOBJ mobj_pad_[mobj_pad_max_];
-
-struct motion_object_line_t {
-	int			x0;
-	int			y0;
-	int			x1;
-	int			y1;
-	uint32_t	c;
-};
-static constexpr uint32_t mobj_line_pad_max_ = 512;
-static uint32_t mobj_line_idx_pos_ = 0;
-static uint32_t mobj_line_idx_last_ = 0;
-static motion_object_line_t mobj_line_pad_[mobj_line_pad_max_];
 
 extern "C" {
 
@@ -53,38 +40,22 @@ extern "C" {
 	{
 		mobj_idx_pos_ = 0;
 		mobj_idx_last_ = 0;
-		mobj_line_idx_pos_ = 0;
-		mobj_line_idx_last_ = 0;
 	}
 
-	uint32_t setup_motion_object(const void* mobj)
+	void setup_motion_object(const void* mobj)
 	{
-		uint32_t idx = 0;
 		if(mobj_idx_pos_ < mobj_pad_max_) {
 			auto p = static_cast<const MOBJ*>(mobj);
 			mobj_pad_[mobj_idx_pos_] = *p;
-			idx  = mobj_idx_pos_;
 			mobj_idx_pos_++;
-		}
-		return idx;
-	}
-
-	void setup_motion_object_line(int x0, int y0, int x1, int y1, uint32_t c)
-	{
-		if(mobj_line_idx_pos_ < mobj_line_pad_max_) {
-			mobj_line_pad_[mobj_line_idx_pos_].x0 = x0;
-			mobj_line_pad_[mobj_line_idx_pos_].x1 = x1;
-			mobj_line_pad_[mobj_line_idx_pos_].y0 = y0;
-			mobj_line_pad_[mobj_line_idx_pos_].y1 = y1;
-			mobj_line_pad_[mobj_line_idx_pos_].c  = c;
-			mobj_line_idx_pos_++;
+		} else {
+			std::cout << "Too match MOBJ..." << std::endl;
 		}
 	}
 
 	void end_motion_object(void)
 	{
 		mobj_idx_last_ = mobj_idx_pos_;
-		mobj_line_idx_last_ = mobj_line_idx_pos_;
 	}
 }
 
@@ -121,9 +92,11 @@ namespace app {
 		static const int fb_height_  = 448;
 		static const int sample_rate_ = 44100;
 		static const int audio_len_   = sample_rate_ / 60;
-
-		typedef std::map<uint32_t, uint32_t> LINE_MAP;
-		LINE_MAP	line_map_;
+		static constexpr uint16_t EMU_TYPE_MASK = 3;
+		static constexpr uint16_t EMU_TYPE_MOBJ = 0;
+		static constexpr uint16_t EMU_TYPE_RESIZE = 1;
+		static constexpr uint16_t EMU_TYPE_LINE = 2;
+		static constexpr uint16_t EMU_TYPE_MESH = 3;
 
 		uint8_t		fb_[fb_width_ * fb_height_ * 4];
 
@@ -225,12 +198,13 @@ namespace app {
 		{
 			int xp, yp;
 			get_BG_POSITION(&xp, &yp);
+
 			const uint8_t* org = get_VDP2_VRAM_TOP();  // 8 bits color 1024x512
 			uint8_t* dst = fb_;
-			for(int y = 0; y < 448; ++y) {
+			for(int y = 0; y < fb_height_; ++y) {
 				const uint8_t *src = &org[((y + yp) & 511) * 1024];
 				const uint32_t* clut = GetCLUT();
-				for(int x = 0; x < 640; ++x) {
+				for(int x = 0; x < fb_width_; ++x) {
 					uint8_t idx = src[(x + xp) & 1023];
 					*dst++ = (clut[idx]) & 0xff;
 					*dst++ = (clut[idx] >> 8) & 0xff;
@@ -240,31 +214,90 @@ namespace app {
 			}
 		}
 
-		void create_line_map() noexcept
+		void render_line(const MOBJ& mobj) noexcept
 		{
-#if 0
-			line_map_.clear();
-			for(uint32_t i = 0; i < mobj_line_idx_last_; ++i) {
-				line_map_.emplace(mobj_line_pad_[i].c, i);
+			int xp = 0;
+			int yp = 0;
+			get_BG_POSITION(&xp, &yp);
+
+			int yt = mobj.y;
+			int xt = mobj.x;
+//			int ye = mobj.v;
+			int xe = mobj.h;
+			if(yt < 0) yt = 0;
+			else if(yt >= 448) return;
+			if(xt < 0) xt = 0;
+			else if(xt >= 640) return;
+			if(xe < 0) return;
+			else if(xe > 640) xe = 640;
+			const uint8_t* src = get_VDP2_VRAM_TOP();
+
+			src += (yt + yp) * 1024 + (xt + xp);
+			uint8_t *dst = &fb_[(yt * fb_width_ + xt) * 4];
+			const uint32_t* clut_org = GetCLUT();
+			for(int x = xt; x < xe; ++x) {
+				uint8_t idx = *src++;
+				uint32_t c = clut_org[idx];
+				dst[0] = c & 0xff;
+				dst[1] = (c >> 8) & 0xff;
+				dst[2] = (c >> 16) & 0xff;
+				dst[3] = 255;
+				dst += 4;
 			}
-#endif
 		}
 
-		void render_mobj(const MOBJ& mobj, uint32_t idx) noexcept
+		// alpha 50%
+		void render_mesh(const MOBJ& mobj) noexcept
+		{
+			int xp = 0;
+			int yp = 0;
+			get_BG_POSITION(&xp, &yp);
+
+			int yt = mobj.y;
+			int xt = mobj.x;
+//			int ye = mobj.v;
+			int xe = mobj.h;
+			if(yt < 0) yt = 0;
+			else if(yt >= 448) return;
+			if(xt < 0) xt = 0;
+			else if(xt >= 640) return;
+			if(xe < 0) return;
+			else if(xe > 640) xe = 640;
+			const uint8_t* src = get_VDP2_VRAM_TOP();
+
+			src += (yt + yp) * 1024 + (xt + xp);
+			uint8_t *dst = &fb_[(yt * fb_width_ + xt) * 4];
+			const uint32_t* clut_org = GetCLUT();
+			for(int x = xt; x < xe; ++x) {
+				uint8_t r = dst[0] >> 1;
+				uint8_t g = dst[1] >> 1;
+				uint8_t b = dst[2] >> 1;
+				uint8_t idx = *src++;
+				uint32_t c = clut_org[idx];
+				dst[0] = ((c & 0xff) >> 1) + r;
+				dst[1] = (((c >> 8) & 0xff) >> 1) + g;
+				dst[2] = (((c >> 16) & 0xff) >> 1) + b;
+				dst[3] = 255;
+				dst += 4;
+			}
+		}
+
+		void render_mobj(const MOBJ& mobj) noexcept
 		{
 			static constexpr uint16_t VDP1_CMD_H_FLIP = 0x0010;
 			static constexpr uint16_t VDP1_CMD_V_FLIP = 0x0020;
 			static constexpr uint16_t EMU_CLIP_Y440	  = 0x0100;
 
-			uint32_t sy = mobj.chasiz & 0xff;  // 元の高さ
-			uint32_t sx = mobj.cx;  // 元の横幅
+			uint32_t sy = mobj.chasiz & 0xff;  // 元の高さ(resize)
+			uint32_t sx = mobj.cx;  // 元の横幅(resize)
 			int yt = mobj.y;
 			int xt = mobj.x;
 			int ye = mobj.y + mobj.v;
 			int xe = mobj.x + mobj.h;
 			uint32_t dy;
 			uint32_t dx;
-			if(mobj.flip & 1) {
+			uint8_t type = mobj.flip & EMU_TYPE_MASK;
+			if(type == EMU_TYPE_RESIZE) {
 				if(mobj.v == 0 || mobj.h == 0) {
 					return;
 				}
@@ -273,22 +306,16 @@ namespace app {
 				if((sx << 8) <= dx || (sy << 8) <= dy) {
 					return;
 				}
-			} else {
+			} else if(type == EMU_TYPE_MOBJ) {
 				dy = 0x100;
 				dx = 0x100;
+			} else if(type == EMU_TYPE_LINE) {
+				render_line(mobj);
+				return;
+			} else if(type == EMU_TYPE_MESH) {
+				render_mesh(mobj);
+				return;
 			}
-
-#if 0
-			auto mit = line_map_.find(idx);
-			if(mit != line_map_.end()) {
-				for(uint32_t i = mit->second; i < mobj_line_idx_last_; ++i) {
-					const auto& t = mobj_line_pad_[i];
-					if(t.y0 >= yt && t.y0 < ye) {
-
-					}
-				}
-			}
-#endif
 
 			const uint32_t* clut_org = GetCLUT();
 			clut_org += mobj.color;
@@ -361,10 +388,8 @@ namespace app {
 
 		void service_SATURN_OBJ() noexcept
 		{
-			create_line_map();
-
 			for(uint32_t i = 0; i < mobj_idx_last_; ++i) {
-				render_mobj(mobj_pad_[i], i);
+				render_mobj(mobj_pad_[i]);
 			}
 		}
 
@@ -379,8 +404,7 @@ namespace app {
 			menu_frame_(nullptr), menu_(false),
 			volume_(nullptr),
 			dialog_(nullptr),
-			texfb_(),
-			line_map_()
+			texfb_()
 		{ }
 
 

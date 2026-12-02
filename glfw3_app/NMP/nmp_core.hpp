@@ -24,7 +24,7 @@ struct MOBJ {
 	uint16_t	mode;
 	uint16_t	flip;
 	int16_t		x, y;
-	uint16_t	h, v;
+	int16_t		h, v;
 	uint16_t	color;
 	uint16_t	chaptr;
 	uint16_t	chasiz;
