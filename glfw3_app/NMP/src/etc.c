@@ -916,96 +916,108 @@ void MainPlayingManual(void)
 
 static void ServiceManual(void)
 {
-	int	i, j, m, n, a, b, c;
-	MOBJ	*mobj;
-	const uint8_t *txt;
-	const uint8_t *l;
-
 	OpenMotionObject(0, 0);
 
-	if(manFieldPos < 0) { a = -1;
+	int a = 0;
+	if(manFieldPos < 0) {
+		a = -1;
 		if(manPlayEnable >= 0) manFieldPos = manPlayEnable;
 		else manFieldPos = 0;
-	} else a = manFieldPos;
+	} else {
+		a = manFieldPos;
+	}
 
-	if(manTopicPos < 0) { b = -1; manTopicPos = 0; }
-	else b = manTopicPos;
-	c = 0;
+	int b = 0;
+	if(manTopicPos < 0) {
+		b = -1;
+		manTopicPos = 0;
+	} else {
+		b = manTopicPos;
+	}
 
+	int c = 0;
 	if(manTopicPos > 0 && manTopicPos < 5) {
-		i = manFieldPos * 4 + (manTopicPos - 1);
+		int i = manFieldPos * 4 + (manTopicPos - 1);
 		c = manPagePos[i];
 	}
 
+	uint16_t m = 0;
+	uint16_t n = 0;
 	switch(manMode)
 	{
 	case 0:
-		m = SATURN_PAD_RIGHT | SATURN_DIR_RIGHT;
-		n = SATURN_PAD_LEFT  | SATURN_DIR_LEFT;
+		{
+			m = SATURN_PAD_RIGHT | SATURN_DIR_RIGHT;
+			n = SATURN_PAD_LEFT  | SATURN_DIR_LEFT;
 
-		if(manTrigger & (SATURN_PAD_B | SATURN_PAD_Y)) manMode = 1;
+			if(manTrigger & (SATURN_PAD_B | SATURN_PAD_Y)) manMode = 1;
 
-		j = manTopicPos;
-		if(manTrigger & SATURN_DIR_UP) manTopicPos--;
-		else if(manTrigger & SATURN_DIR_DOWN) manTopicPos++;
-		if(manTopicPos < 0) manTopicPos = 0;
-		else if(manTopicPos > 5) manTopicPos = 5;
-		if(j!=manTopicPos && j >= 0) {
-		j <<= 3;
-		j += 128;
-		for(i=0; i<8; ++i) {
-			SetCLUTi(i+j, clutSave[i]);
-			SetCLUTi(i+j+256, clutSave[i]);
+			int j = manTopicPos;
+			if(manTrigger & SATURN_DIR_UP) manTopicPos--;
+			else if(manTrigger & SATURN_DIR_DOWN) manTopicPos++;
+			if(manTopicPos < 0) manTopicPos = 0;
+			else if(manTopicPos > 5) manTopicPos = 5;
+			if(j != manTopicPos && j >= 0) {
+				j <<= 3;
+				j += 128;
+				for(int i = 0; i < 8; ++i) {
+					SetCLUTi(i + j, clutSave[i]);
+					SetCLUTi(i + j + 256, clutSave[i]);
+				}
 			}
 		}
 		break;
 	case 1:
-		m = SATURN_PAD_RIGHT;
-		n = SATURN_PAD_LEFT;
+		{
+			m = SATURN_PAD_RIGHT;
+			n = SATURN_PAD_LEFT;
 
-		if(manTrigger & (SATURN_PAD_B | SATURN_PAD_Y)) {
-			manMode = 0;
+			if(manTrigger & (SATURN_PAD_B | SATURN_PAD_Y)) {
+				manMode = 0;
 			}
-		if(mouseEna) {
-			lenzPosX += mouseDx;
-			lenzPosY -= mouseDy;
+			if(mouseEna) {
+				lenzPosX += mouseDx;
+				lenzPosY -= mouseDy;
 			}
-		if(manLevel & SATURN_DIR_ALL) mouseAcl++;
-		else mouseAcl = 0;
-		if(mouseAcl > 64) mouseAcl = 64;
-		i = mouseAcl / 8;
-		i++;
-		if(manLevel & SATURN_DIR_RIGHT) lenzPosX += i;
-		else if(manLevel & SATURN_DIR_LEFT) lenzPosX -= i;
-		if(manLevel & SATURN_DIR_DOWN) lenzPosY += i;
-		else if(manLevel & SATURN_DIR_UP) lenzPosY -= i;
+			if(manLevel & SATURN_DIR_ALL) mouseAcl++;
+			else mouseAcl = 0;
+			if(mouseAcl > 64) mouseAcl = 64;
+			int i = mouseAcl / 8;
+			i++;
+			if(manLevel & SATURN_DIR_RIGHT) lenzPosX += i;
+			else if(manLevel & SATURN_DIR_LEFT) lenzPosX -= i;
+			if(manLevel & SATURN_DIR_DOWN) lenzPosY += i;
+			else if(manLevel & SATURN_DIR_UP) lenzPosY -= i;
 
-		if(lenzPosX < 16) lenzPosX = 16;
-		else if(lenzPosX > (640-16)) lenzPosX = 640-16;
-		j = 448;
-		if(lenzPosY < 20) lenzPosY = 20;
-		else if(lenzPosY > (j - 24)) lenzPosY = j - 24;
+			if(lenzPosX < 16) lenzPosX = 16;
+			else if(lenzPosX > (640-16)) lenzPosX = 640-16;
+			int j = 448;
+			if(lenzPosY < 20) lenzPosY = 20;
+			else if(lenzPosY > (j - 24)) lenzPosY = j - 24;
 
-		mobj = lenzAnime.mobj;
-		mobj->x = lenzPosX - LENZ_X_SIZE;
-		mobj->y = lenzPosY - LENZ_Y_SIZE;
-		mobj->color = 0x0000;
-		RefreshLenzImage(mobj, lenzPosX, lenzPosY);
-		SetupObjectBox(mobj->x, mobj->y, mobj->x + LENZ_X_SIZE*2, mobj->y + LENZ_Y_SIZE*2, 1);
-		SetupResizeObject(mobj, LENZ_X_SIZE * 2 - 1, LENZ_Y_SIZE * 2 - 1);
-		EraseRing(lenzPosX, lenzPosY);
-		mobj = lupeAnime.mobj;
-		mobj->x = lenzPosX - 64;
-		mobj->y = lenzPosY - 64;
-		SetupObject(mobj);
+			MOBJ *mobj = lenzAnime.mobj;
+			mobj->x = lenzPosX - LENZ_X_SIZE;
+			mobj->y = lenzPosY - LENZ_Y_SIZE;
+			mobj->color = 0x0000;
+			RefreshLenzImage(mobj, lenzPosX, lenzPosY);
+			SetupObjectBox(mobj->x, mobj->y, mobj->x + LENZ_X_SIZE * 2, mobj->y + LENZ_Y_SIZE * 2, 1);
+			SetupResizeObject(mobj, LENZ_X_SIZE * 2 - 1, LENZ_Y_SIZE * 2 - 1);
+			EraseRing(lenzPosX, lenzPosY);
+			mobj = lupeAnime.mobj;
+			mobj->x = lenzPosX - 64;
+			mobj->y = lenzPosY - 64;
+			SetupObject(mobj);
+		}
 		break;
 	default:
 		break;
 	}
 
-	j = manTopicPos * 8 + 128;
+	int j = manTopicPos * 8 + 128;
 	ServiceBrightClut(j, 8);
-	for(i=0; i<8; ++i) SetCLUTi(j+i+256, clutBuff[j+i]);
+	for(int i = 0; i < 8; ++i) {
+		SetCLUTi(j + i + 256, clutBuff[j + i]);
+	}
 
 	if(manTopicPos == 0) {
 		if(trialEnable) manFieldPos = 0;
@@ -1013,13 +1025,14 @@ static void ServiceManual(void)
 		else {
 			if(manTrigger & m) manFieldPos++;
 			else if(manTrigger & n) manFieldPos--;
+			int i;
 			if(geEnable) i = 1; else i = 2;
 			if(manFieldPos < 0) manFieldPos = 0;
 			else if(manFieldPos > i) manFieldPos = i;
 		}
 
 		if(a != manFieldPos || b != manTopicPos) {
-			txt = GetResource("BASE", manFieldPos * 5 + 0);
+			const uint8_t *txt = GetResource("BASE", manFieldPos * 5 + 0);
 			ExtractBitImageOfs(txt, 130, 16, 176, -1);
 			txt = GetResource("BASE", manFieldPos * 5 + 1);
 			ExtractBitImageOfs(txt, 176, 104, 0, -1);
@@ -1029,7 +1042,7 @@ static void ServiceManual(void)
 			ExtractBitImageOfs(txt, 400, 30, 192, 15);
 			txt = GetResource("BASE", manFieldPos * 5 + 3);
 			ExtractBitImageOfs(txt, 199, 110, 208, 0);
-			l = GetResource("BASE", manFieldPos * 5 + 4);
+			const uint8_t *l = GetResource("BASE", manFieldPos * 5 + 4);
 			ExtractBits(395, 99, l);
 
 			RefreshImage(145, 413, 69, 37, 0);
@@ -1043,42 +1056,42 @@ static void ServiceManual(void)
 	if(trialEnable) manFieldPos = 0;
 */
 		if(a != manFieldPos || b != manTopicPos) {
-			txt = GetResource("BOOK", 1);
-			ExtractBitImageOfs(txt, 0, 0, 0, -1);
-			txt = GetResource("BASE", manFieldPos * 5 + 0);
-			ExtractBitImageOfs(txt, 130, 16, 176, -1);
+			const uint8_t *src = GetResource("BOOK", 1);
+			ExtractBitImageOfs(src, 0, 0, 0, -1);
+			src = GetResource("BASE", manFieldPos * 5 + 0);
+			ExtractBitImageOfs(src, 130, 16, 176, -1);
 			ExtractBitImageOfs(GetResource("TOPS", 0), 400, 30, 192, 15);
 			ServiceTopExploer();
 		}
 	} else {
 		if(trialEnable) manFieldPos = 0;
 		else if(manPlayEnable >= 0) manFieldPos = manPlayEnable;
-		i = manFieldPos * 4 + (manTopicPos - 1);
+		int idx = manFieldPos * 4 + (manTopicPos - 1);
 		if(b != manTopicPos && manTopicPos == 1) {
-			txt = GetResource("BASE", manFieldPos * 5 + 1);
+			const uint8_t *txt = GetResource("BASE", manFieldPos * 5 + 1);
 			ExtractBitImageOfs(txt, 176, 104, 0, -1);
 			EtcCopyImage(169, 92, 216, 301, 0);
 		}
 
-		if(manTrigger & m) manPagePos[i]++;
-		else if(manTrigger & n) manPagePos[i]--;
-		if(manPagePos[i] < 0) manPagePos[i] = 0;
-		else if(manPagePos[i] > manPageMax[i]) manPagePos[i] = manPageMax[i];
+		if(manTrigger & m) manPagePos[idx]++;
+		else if(manTrigger & n) manPagePos[idx]--;
+		if(manPagePos[idx] < 0) manPagePos[idx] = 0;
+		else if(manPagePos[idx] > manPageMax[idx]) manPagePos[idx] = manPageMax[idx];
 
-		if(a != manFieldPos || b != manTopicPos || c != manPagePos[i]) {
+		if(a != manFieldPos || b != manTopicPos || c != manPagePos[idx]) {
 			RefreshImage(400, 30, 200, 16, 0);
-			const char *txt = manTopicTables[i];
-			ExtractBitImageOfs(GetResource(txt, manPagePos[i] * 3), 400, 30, 192, 15);
+			const char *txt = manTopicTables[idx];
+			ExtractBitImageOfs(GetResource(txt, manPagePos[idx] * 3), 400, 30, 192, 15);
 			RefreshImage(169, 92, 216, 301, 0);
-			l = GetResource(txt, manPagePos[i] * 3 + 2);
+			const uint8_t *l = GetResource(txt, manPagePos[idx] * 3 + 2);
 			ExtractBitImageOfs(l, 199, 110, 208, 0);
-			l = GetResource(txt, manPagePos[i] * 3 + 1);
+			l = GetResource(txt, manPagePos[idx] * 3 + 1);
 			ExtractBits(395, 99, l);
 
-			if(manPagePos[i])
+			if(manPagePos[idx] != 0)
 				ExtractBitImageOfs(GetResource("ARRW", 0), 145, 413, 176, 0);
 			else RefreshImage(145, 413, 69, 37, 0);
-			if(manPagePos[i] < manPageMax[i])
+			if(manPagePos[idx] < manPageMax[idx])
 				ExtractBitImageOfs(GetResource("ARRW", 1), 554, 413, 176, 0);
 			else RefreshImage(554, 413, 69, 37, 0);
 		}
@@ -1089,13 +1102,9 @@ static void ServiceManual(void)
 
 static void InstallLenzObject(ANIME *anm)
 {
-	MOBJ	*mobj;
-	uint16_t *dst;
-	int	i, j;
-
-	j = CIRCLE_MAX * CIRCLE_MAX;
-	for(i=0; i<CIRCLE_MAX; ++i) {
-	circleTables[i] = Isqrt(j - (CIRCLE_MAX - i) * (CIRCLE_MAX - i));
+	int j = CIRCLE_MAX * CIRCLE_MAX;
+	for(int i = 0; i < CIRCLE_MAX; ++i) {
+		circleTables[i] = Isqrt(j - (CIRCLE_MAX - i) * (CIRCLE_MAX - i));
 	}
 
 	anm->x = LENZ_X_SIZE;
@@ -1103,20 +1112,20 @@ static void InstallLenzObject(ANIME *anm)
 	anm->count = 8;		/* 8 bits per pixel */
 	InstallMotionObject(NULL, anm);
 
-	mobj = anm->mobj;
-	dst = (uint16_t *)get_VDP1_VRAM_TOP();
-	dst += ((uint16_t)mobj->chaptr) << 2;
-	for(i=0; i<((LENZ_X_SIZE * LENZ_Y_SIZE) >> 1); ++i) *dst++ = 0;
+	MOBJ *mobj = anm->mobj;
+	uint16_t *dst = (uint16_t *)get_VDP1_VRAM_TOP();
+	dst += mobj->chaptr << 2;
+	for(int i = 0; i < ((LENZ_X_SIZE * LENZ_Y_SIZE) >> 1); ++i) *dst++ = 0;
 }
 
 static void RefreshLenzImage(MOBJ *mobj, int x, int y)
 {
-	uint16_t *dst;
-	uint8_t	*ptr, *wak;
+	unsigned short	*dst;
+	unsigned char	*ptr, *wak;
 	int	i, j, k, m, n, xc, yc;
 
-	dst = (uint16_t *)get_VDP1_VRAM_TOP();
-	dst += ((uint16_t)mobj->chaptr) << 2;
+	dst = (unsigned short *)get_VDP1_VRAM_TOP();
+	dst += ((unsigned short)mobj->chaptr) << 2;
 
 	k = 448;
 	xc = x;
@@ -1129,7 +1138,7 @@ static void RefreshLenzImage(MOBJ *mobj, int x, int y)
 	{
 	if(j >= 0 && j < k)
 		{
-		ptr = get_VDP2_VRAM_TOP();
+		ptr = (unsigned char *)get_VDP2_VRAM_TOP();
 		ptr += j << 10;
 		wak = (unsigned char *)&lineBuff[0];
 		for(i=x; i<n; ++i)
@@ -1146,10 +1155,10 @@ static void RefreshLenzImage(MOBJ *mobj, int x, int y)
 static void EraseRing(int x, int y)
 {
 	for(int i = 0; i < CIRCLE_MAX; ++i) {
-		SetupObjectLine(x-CIRCLE_MAX, y-CIRCLE_MAX+i, x-circleTables[i], y-CIRCLE_MAX+i, 0);
-		SetupObjectLine(x-CIRCLE_MAX, y+CIRCLE_MAX-i-1, x-circleTables[i], y+CIRCLE_MAX-i-1, 0);
-		SetupObjectLine(x+circleTables[i], y-CIRCLE_MAX+i, x+CIRCLE_MAX, y-CIRCLE_MAX+i, 0);
-		SetupObjectLine(x+circleTables[i], y+CIRCLE_MAX-i-1, x+CIRCLE_MAX, y+CIRCLE_MAX-i-1, 0);
+		SetupObjectLine(x - CIRCLE_MAX,      y - CIRCLE_MAX + i,     x - circleTables[i], y - CIRCLE_MAX + i, 0);
+		SetupObjectLine(x - CIRCLE_MAX,      y + CIRCLE_MAX - i - 1, x - circleTables[i], y + CIRCLE_MAX - i - 1, 0);
+		SetupObjectLine(x + circleTables[i], y - CIRCLE_MAX + i,     x + CIRCLE_MAX,      y - CIRCLE_MAX + i, 0);
+		SetupObjectLine(x + circleTables[i], y + CIRCLE_MAX - i - 1, x + CIRCLE_MAX,      y + CIRCLE_MAX - i - 1, 0);
 	}
 }
 

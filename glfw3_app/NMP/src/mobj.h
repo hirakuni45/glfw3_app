@@ -31,7 +31,13 @@
 
 #define VDP1_CMD_H_FLIP		0x0010
 #define VDP1_CMD_V_FLIP		0x0020
+
 #define EMU_CLIP_Y440		0x0100
+#define EMU_TYPE_MASK		0x0003
+#define EMU_TYPE_MOBJ		0x0000
+#define EMU_TYPE_RESIZE		0x0001
+#define EMU_TYPE_LINE		0x0002
+#define EMU_TYPE_MESH		0x0003
 
 #define VDP1_MODE_BANK16	0x0000
 #define VDP1_MODE_CLUT16	0x0008
@@ -78,11 +84,11 @@ typedef struct {
 	uint16_t	mode;
 	uint16_t	flip;
 	int16_t		x, y;
-	uint16_t	h, v;
+	int16_t		h, v;
 	uint16_t	color;
 	uint16_t	chaptr;
 	uint16_t	chasiz;
-	uint16_t 	cx;
+	int16_t 	cx;
 } MOBJ;
 
 typedef struct {
@@ -116,8 +122,8 @@ void SetupRelativePosition(POINT *pos);
 void InstallCLUT(const uint8_t *, int);
 void InstallMotionObjectDouble(const char *name, ANIME *);
 void InstallMotionObject(const char *name, ANIME *);
-uint32_t SetupObject(const MOBJ *mobj);
-void SetupObjectLine(int x0, int y0, int x1, int y1, uint32_t c);
+void SetupObject(const MOBJ *mobj);
+void SetupObjectLine(int x0, int y0, int x1, int y1, int c);
 void SetupObjectLineWithMesh(int x0, int y0, int x1, int y1, int c);
 void SetupObjectBox(int x0, int y0, int x1, int y1, int c);
 void SetupObjectFrame(int, int, int, int, int);

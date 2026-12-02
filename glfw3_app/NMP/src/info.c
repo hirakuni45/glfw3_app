@@ -3051,58 +3051,54 @@ int MobjInfoText(int x, int y, int s, int c)
 
 void MobjInfoTexts(int x, int y, int s, const char *t)
 {
-	int	c, j, l, tag[8], o;
-	char na, nb, nc, *p;
-
 	if(t==NULL) return;
 
-	p = infoTextBuffer;
-
+	char* p = infoTextBuffer;
+	char c;
 	while((c = *t++) != 0) {
-	if(c=='@') {
-		const char *top = infoText[infoTextNo];
-		while((*p++ = *top++) != 0) ;
+		if(c == '@') {
+			const char *top = infoText[infoTextNo];
+			while((*p++ = *top++) != 0) ;
 		}
-	*p++ = c;
+		*p++ = c;
 	}
 	*p = 0;
 
 	char *top;
 	t = top = infoTextBuffer;
-	j = 0;
-	l = 0;
-	o = s * 61;
+	int j = 0;
+	int l = 0;
+	int o = s * 61;
+	char nc, nb, na;
+	int	tag[8];
 	while((c = *t++) != 0) {
-	if(c==' ') {
-		l += infoFontSizeTables[o + 41] * 2;
-		l += infoFontSizeTables[o + 40] * 2;
-		}
-	else if(c=='/') { tag[j] = l; j++; l = 0; }
-	else if(c=='#') {
-		nc = infoNumber % 10;
-		nb = infoNumber / 10;
-		na = nb / 10; 
-		nb %= 10;
-		if(na) l += infoFontSizeTables[o + na + 30] * 2;
-		if(na | nb) l += infoFontSizeTables[o + nb + 30] * 2;
-		l += infoFontSizeTables[o + nc + 30] * 2;
-		}
-	else if(c=='%') {
-		nb = infoNumber % 10;
-		l += infoFontSizeTables[o + nb + 30] * 2;
-		}
-	else if(c=='@') {
-		const char *src = infoText[infoTextNo];
-		while((c = *src++) != 0) {
+		if(c==' ') {
+			l += infoFontSizeTables[o + 41] * 2;
+			l += infoFontSizeTables[o + 40] * 2;
+		} else if(c=='/') {
+			tag[j] = l; j++; l = 0;
+		} else if(c=='#') {
+			nc = infoNumber % 10;
+			nb = infoNumber / 10;
+			na = nb / 10; 
+			nb %= 10;
+			if(na) l += infoFontSizeTables[o + na + 30] * 2;
+			if(na | nb) l += infoFontSizeTables[o + nb + 30] * 2;
+			l += infoFontSizeTables[o + nc + 30] * 2;
+		} else if(c=='%') {
+			char nb = infoNumber % 10;
+			l += infoFontSizeTables[o + nb + 30] * 2;
+		} else if(c=='@') {
+			const char *src = infoText[infoTextNo];
+			while((c = *src++) != 0) {
+				c = InfoTextCode(c);
+				l += infoFontSizeTables[o + c] * 2;
+				l += infoFontSizeTables[o + 40] * 2;
+			}
+		} else {
 			c = InfoTextCode(c);
 			l += infoFontSizeTables[o + c] * 2;
 			l += infoFontSizeTables[o + 40] * 2;
-			}
-		}
-	else	{
-		c = InfoTextCode(c);
-		l += infoFontSizeTables[o + c] * 2;
-		l += infoFontSizeTables[o + 40] * 2;
 		}
 	}
 	tag[j] = l;
@@ -3112,43 +3108,38 @@ void MobjInfoTexts(int x, int y, int s, const char *t)
 	j = 0;
 	l = x - tag[j] / 2;
 	while((c = *top++) != 0) {
-	if(c==' ') {
-		l += infoFontSizeTables[o + 41] * 2;
-		l += infoFontSizeTables[o + 40] * 2;
-		}
-	else if(c=='/') {
-		j++;
-		l = x - tag[j] / 2;
-		y += infoFontSizeTables[o + 42] * 2;
-		}
-	else if(c=='#') {
-		if(na) {
-			l += MobjInfoText(l, y, s, na + 30);
+		if(c==' ') {
+			l += infoFontSizeTables[o + 41] * 2;
 			l += infoFontSizeTables[o + 40] * 2;
+		} else if(c=='/') {
+			j++;
+			l = x - tag[j] / 2;
+			y += infoFontSizeTables[o + 42] * 2;
+		} else if(c=='#') {
+			if(na) {
+				l += MobjInfoText(l, y, s, na + 30);
+				l += infoFontSizeTables[o + 40] * 2;
 			}
-		if(na | nb) {
+			if(na | nb) {
+				l += MobjInfoText(l, y, s, nb + 30);
+				l += infoFontSizeTables[o + 40] * 2;
+			}
+			l += MobjInfoText(l, y, s, nc + 30);
+			l += infoFontSizeTables[o + 40] * 2;		
+		} else if(c=='%') {
 			l += MobjInfoText(l, y, s, nb + 30);
 			l += infoFontSizeTables[o + 40] * 2;
+		} else if(c=='@') {
+			const char *src = infoText[infoTextNo];
+			while((c = *src++) != 0) {
+				c = InfoTextCode(c);
+				l += MobjInfoText(l, y, s, c);
+				l += infoFontSizeTables[o + 40] * 2;
 			}
-		l += MobjInfoText(l, y, s, nc + 30);
-		l += infoFontSizeTables[o + 40] * 2;		
-		}
-	else if(c=='%') {
-		l += MobjInfoText(l, y, s, nb + 30);
-		l += infoFontSizeTables[o + 40] * 2;
-		}
-	else if(c=='@') {
-		const char *src = infoText[infoTextNo];
-		while((c = *src++) != 0) {
+		} else {
 			c = InfoTextCode(c);
 			l += MobjInfoText(l, y, s, c);
 			l += infoFontSizeTables[o + 40] * 2;
-			}
-		}
-	else	{
-		c = InfoTextCode(c);
-		l += MobjInfoText(l, y, s, c);
-		l += infoFontSizeTables[o + 40] * 2;
 		}
 	}
 }
@@ -3176,15 +3167,12 @@ void MobjInfoScore(int x, int y, int s, const char *t)
 
 void MobjInfo2(int x, int y, int sx, int sy)
 {
-	MOBJ	*mobj;
-	int	h, v;
-
-	h = (256 * sx) >> 8;
-	v = (96 * sy) >> 8;
-	mobj = info2Anime.mobj;
+	int h = (256 * sx) >> 8;
+	int v = (96 * sy) >> 8;
+	MOBJ *mobj = info2Anime.mobj;
 	mobj->x = x - (h >> 1);
 	mobj->y = y - (v >> 1);
-	SetupResizeObject(mobj, h-1, v-1);
+	SetupResizeObject(mobj, h - 1, v - 1);
 }
 
 /*------------------------------------------------------/
@@ -3216,28 +3204,24 @@ void CreateInfoScore(const char *ptr)
 
 char *CreateInfoScores(char *scr, const char *ptr)
 {
-	int	i, j, k, l, f;
-
-	f = 0;
-	for(i=0; i<12; ++i)
-	{
-	if( ptr[i] ) f |= 1;
-	f <<= 1;
+	int f = 0;
+	for(int i = 0; i < 12; ++i) {
+		if( ptr[i] ) f |= 1;
+		f <<= 1;
 	}
 
-	l = 15;
+	int l = 15;
 	scr[l] = 0;
 	l--;
-	j = 0x0fff;
-	for(i=0; i<12; ++i)
-	{
-	k = *ptr;
-	ptr++;
-	scr[l] = k + '0';
-	l--;
-	if(i >= 1 && (f & j)==0) break;
-	if(i==2 || i==5 || i==8) { scr[l] = ','; l--; }
-	j >>= 1;
+	int j = 0x0fff;
+	for(int i = 0; i < 12; ++i) {
+		int k = *ptr;
+		ptr++;
+		scr[l] = k + '0';
+		l--;
+		if(i >= 1 && (f & j)==0) break;
+		if(i==2 || i==5 || i==8) { scr[l] = ','; l--; }
+		j >>= 1;
 	}
 	l++;
 	return &scr[l];

@@ -44,8 +44,7 @@ static const uint8_t bitTbl[] = { 0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01
 // Motion Object 外部参照 API (nmp.hpp から参照)
 // MOBJ 構造体の定義は外部ソースで行う事
 extern void start_motion_object(void);
-extern uint32_t setup_motion_object(const void* mobj);
-extern void setup_motion_object_line(int x0, int y0, int x1, int y1, uint32_t c);
+extern void setup_motion_object(const void* mobj);
 extern void end_motion_object(void);
 
 void ResetMotionObject(void)
@@ -185,14 +184,14 @@ void InstallMotionObject(const char *name, ANIME *anm)
 	anm->mobjNum =  mobjPtr - mobjOrg;
 }
 
-uint32_t SetupObject(const MOBJ *obj)
+void SetupObject(const MOBJ *obj)
 {
-	if(obj == NULL) return 0;
+	if(obj == NULL) return;
 
 	MOBJ tmp;
 
 	tmp.mode = obj->mode;
-	tmp.flip = obj->flip;
+	tmp.flip = obj->flip | EMU_TYPE_MOBJ;
 	tmp.x = obj->x;
 	tmp.y = obj->y;
 	tmp.h = obj->h;
@@ -201,7 +200,7 @@ uint32_t SetupObject(const MOBJ *obj)
 	tmp.chaptr = obj->chaptr;
 	tmp.chasiz = obj->chasiz;
 	tmp.cx = obj->h;
-	uint32_t idx = setup_motion_object(&tmp);
+	setup_motion_object(&tmp);
 //	printf("MOBJ: %d, %d, (%d), %04X\n", obj->x, obj->y, obj->chasiz, obj->chaptr);
 #if 0
 	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
@@ -217,12 +216,23 @@ uint32_t SetupObject(const MOBJ *obj)
 	cmdPtr->grsptr = 0;
 	cmdPtr++;
 #endif
-	return idx;
 }
 
-void SetupObjectLine(int x0, int y0, int x1, int y1, uint32_t c)
+void SetupObjectLine(int x0, int y0, int x1, int y1, int c)
 {
-	setup_motion_object_line(x0, y0, x1, y1, c);
+	MOBJ tmp;
+
+	tmp.mode = 0;
+	tmp.flip = EMU_TYPE_LINE;
+	tmp.x = x0;
+	tmp.y = y0;
+	tmp.h = x1;
+	tmp.v = y1;
+	tmp.color = c;
+	tmp.chaptr = 0;
+	tmp.chasiz = 0;
+	tmp.cx = 0;
+	setup_motion_object(&tmp);
 #if 0
 	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
 
@@ -240,6 +250,19 @@ void SetupObjectLine(int x0, int y0, int x1, int y1, uint32_t c)
 
 void SetupObjectLineWithMesh(int x0, int y0, int x1, int y1, int c)
 {
+	MOBJ tmp;
+
+	tmp.mode = 0;
+	tmp.flip = EMU_TYPE_MESH;
+	tmp.x = x0;
+	tmp.y = y0;
+	tmp.h = x1;
+	tmp.v = y1;
+	tmp.color = c;
+	tmp.chaptr = 0;
+	tmp.chasiz = 0;
+	tmp.cx = 0;
+	setup_motion_object(&tmp);
 #if 0
 	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
 
@@ -331,7 +354,7 @@ void SetupResizeObject(MOBJ *obj, int xs, int ys)
 	MOBJ tmp;
 
 	tmp.mode = obj->mode;
-	tmp.flip = obj->flip | 0x0001;  // resize flag
+	tmp.flip = obj->flip | EMU_TYPE_RESIZE;
 	tmp.x = obj->x;
 	tmp.y = obj->y;
 	tmp.h = xs + 1;

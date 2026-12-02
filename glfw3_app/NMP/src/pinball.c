@@ -45,7 +45,7 @@ static void EntryGameInit(void);
 static void MainGame3D(void);
 static int GameDemo3D(void);
 static int Game3D(void);
-static void MaskSub(int no, int x, int y, int size, uint32_t idx);
+static void MaskSub(int no, int x, int y, int size);
 
 uint32_t clutSave[256];
 uint32_t clutLupe[16];
@@ -619,6 +619,9 @@ static void EntryGameInit(void)
 			k++;
 		}
 	}
+#ifdef REPORT
+	printf("Setup MASK num: %d\n", k);
+#endif
 	if(gameMenuPos==1) {
 		LaunchSound("SNDG", "SNDA");
 		LaunchResource("ARKHAM1.RES");
@@ -931,13 +934,11 @@ void MobjBall(int x, int y, int size, int maskno, int no)
 	// 440 line 移行をクリッピングする
 	mobj->flip |= EMU_CLIP_Y440;
 
-	uint32_t idx = SetupObject(mobj);
+	SetupObject(mobj);
 
-//	h = mobj->h >> 1;
-//	v = mobj->v >> 1;
-#if 0
 	x = mobj->x;
 	y = mobj->y;
+#if 0
 	int j = 440;
 	if(mobj->y >= j) {
 		j = mobj->y;
@@ -946,33 +947,36 @@ void MobjBall(int x, int y, int size, int maskno, int no)
 		}
 	}
 #endif
-
 	size++;
-//	MaskSub(maskno,     x, y, size, idx);
-//	MaskSub(maskno + 2, x, y, size, idx);
+	MaskSub(maskno,     x, y, size);
+	MaskSub(maskno + 2, x, y, size);
 }
 
-static void MaskSub(int no, int x, int y, int size, uint32_t idx)
+static void MaskSub(int no, int x, int y, int size)
 {
-	short *msk = maskPtr[no];
-	int i = *msk++;
-	int xt = *msk++;
-	int yt = *msk++;
-	int xb = *msk++;
-	int yb = *msk++;
-	short *tbl = msk + (y - yt);
-	*msk += (yb - yt) + 1;
+	short	*msk, *tbl, *ptr;
+	int	i, j, k, n, m, l;
+	int	xt, yt, xb, yb;
+
+	msk = maskPtr[no];
+	i = *msk++;
+	xt = *msk++;
+	yt = *msk++;
+	xb = *msk++;
+	yb = *msk++;
+	tbl = msk + (y - yt);
+	msk += (yb - yt) + 1;
 	if(xt <= x && xb > x && (yt-size) <= y && yb > y) {
-		for(int j = 0; j < size; ++j) {
-			int l = y + j;
-			if(l >= yb) break;
-			int m = *tbl++;
-			int n = *tbl;
+		for(j=0; j<size; ++j) {
+			l = y + j;
+			if(l>=yb) break;
+			m = *tbl++;
+			n = *tbl;
 			if(l >= 0) {
 				l -= wposY;
-				short *ptr = msk + m + m;
-				int k = n - m;
-				while(k != 0) {
+				ptr = msk + m + m;
+				k = n - m;
+				while( k ) {
 					m = *ptr++;
 					n = *ptr++;
 					if(m < x) m = x;
@@ -981,7 +985,7 @@ static void MaskSub(int no, int x, int y, int size, uint32_t idx)
 						if(no < 2) SetupObjectLine(m-vibrX, l-vibrY, n-vibrX, l-vibrY, 0);
 						else SetupObjectLineWithMesh(m-vibrX, l-vibrY, n-vibrX, l-vibrY, 0);
 					}
-				k--;
+					k--;
 				}
 			}
 		}
