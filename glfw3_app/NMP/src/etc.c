@@ -36,7 +36,7 @@ static uint8_t man_mirror_top_[1024 * 512];
 static uint8_t *get_MAN_MIRROR_TOP() { return man_mirror_top_; }
 
 static void ServiceOptions(void);
-static void MobjOptionsText(int x, int y, const char *t, int);
+static void MobjOptionsText(int x, int y, const char *t, uint16_t col);
 static int TakeOptionTextSize(const char *t);
 static void EntryColorBars(void);
 static void ServiceManual(void);
@@ -59,7 +59,7 @@ static int GetKernOffset(int new, int old, const char *kern);
 char optionMenuPad[OPTION_PAD_MAX];
 NECRONOMICON necroPad[3];
 ANIME lupeAnime;
-	
+
 static const char initialScoreNameTables[] = {
 	'A', 'R', 'K',
 	'C', 'L', 'T',
@@ -616,7 +616,11 @@ static void ServiceOptions(void)
 		int j = optionMenuTables[i * 4];
 		int k = optionMenuTables[i * 4 + 1];
 		int l;
-		if(i == optionMenuPos) l = 16; else l = 0;
+		if(i == optionMenuPos) {
+			l = 16;
+		} else {
+			l = 0;
+		}
 		MobjOptionsText(j, k - 12, optionMenuTextTables[i], l);
 		if(i < 4) {
 			j = optionMenuTables[i * 4 + 2];
@@ -633,12 +637,13 @@ static void ServiceOptions(void)
 			}
 		}
 	}
+
 	CloseMotionObject();
 
 	ServiceBrightClut(256 + 16, 16);
 }
 
-static void MobjOptionsText(int x, int y, const char *t, int p)
+static void MobjOptionsText(int x, int y, const char *t, uint16_t p)
 {
 	int	m, c;
 	int s = TakeOptionTextSize(t);
@@ -659,7 +664,7 @@ static void MobjOptionsText(int x, int y, const char *t, int p)
 			MOBJ *mobj = fontAnime.mobj + c;
 			mobj->x = x;
 			mobj->y = y;
-			mobj->color = p;
+			mobj->color = 256 | p;
 			SetupObject(mobj);
 			x += optionFontSizeTables[c];
 		}
@@ -831,9 +836,8 @@ void InitPlayingManual(int no)
 	SetCLUT(0, 0, 0, 0);
 	clutTransMask = 1;
 
-/* Emulation  LENZ objects */
 	int j = CIRCLE_MAX * CIRCLE_MAX;
-	for(int i=0; i < CIRCLE_MAX; ++i) {
+	for(int i = 0; i < CIRCLE_MAX; ++i) {
 		circleTables[i] = Isqrt(j - (CIRCLE_MAX - i) * (CIRCLE_MAX - i));
 	}
 	lenzAnime = info2Anime;
@@ -853,7 +857,7 @@ void InitPlayingManual(int no)
 	EtcCopyImage(0, 0, 640, 448, 0);
 
 	for(int i = 0; i < 12; ++i) {
-		if(no==(i / 4)) j = TakeResourcePage(manTopicTables[i]);
+		if(no == (i / 4)) j = TakeResourcePage(manTopicTables[i]);
 		else j = 0;
 		manPageMax[i] = j / 3;
 		if(manPageMax[i]) manPageMax[i]--;
@@ -870,33 +874,37 @@ void InitPlayingManual(int no)
 	manTimer = 0;
 }
 
-void MainPlayingManual(void)
+int MainPlayingManual(void)
 {
-	int	i, f, x;
-	MOBJ	*mobj;
+///	SyncBlanking();
 
-	f = 1;
-	while(f) {
-	SyncBlanking();
-
+	int i;
 	if(padStatus[playerNo] & 5) i = playerNo; else i = 0; 
 	manLevel = padLevel[i];
 	manTrigger = padTriggerP[i];
 
 	ServiceManual();
-	if(manTrigger & SATURN_PAD_START) f = 0;
-	}
 
+	if(manTrigger & SATURN_PAD_START) {
+		return 1;
+	} else {
+		return 0;
+	}
+}
+
+void ClosePlayingManual(void)
+{
 	ToBlackScreen();
 	ResetMotionObject();
 	ResetBackground();
 	OpenMotionObject(0, 0);
 	CloseMotionObject();
 
-	mobj = info2Anime.mobj;
+	MOBJ *mobj = info2Anime.mobj;
 	mobj->color = 0;
 	mobj->mode = VDP1_MODE_BANK16;
-	x = 256;
+	int	i;
+	int x = 256;
 	if(x & 7) i = 1; else i = 0;
 	x >>= 3;
 	x += i;
@@ -904,9 +912,9 @@ void MainPlayingManual(void)
 
 	ExtractBitImage("PASE", 0, 0);
 	clutBuff[0] = 0;
-	for(i=0; i<256; ++i) {
-	clutSave[i] = clutBuff[i];
-	SetCLUTi(i+256, clutBuff[i]);
+	for(int i = 0; i < 256; ++i) {
+		clutSave[i] = clutBuff[i];
+		SetCLUTi(i + 256, clutBuff[i]);
 	}
 
 	TurnIntoDark(80);
@@ -1000,7 +1008,7 @@ static void ServiceManual(void)
 			mobj->y = lenzPosY - LENZ_Y_SIZE;
 			mobj->color = 0x0000;
 			RefreshLenzImage(mobj, lenzPosX, lenzPosY);
-			SetupObjectBox(mobj->x, mobj->y, mobj->x + LENZ_X_SIZE * 2, mobj->y + LENZ_Y_SIZE * 2, 1);
+///			SetupObjectBox(mobj->x, mobj->y, mobj->x + LENZ_X_SIZE * 2, mobj->y + LENZ_Y_SIZE * 2, 1);
 			SetupResizeObject(mobj, LENZ_X_SIZE * 2 - 1, LENZ_Y_SIZE * 2 - 1);
 			EraseRing(lenzPosX, lenzPosY);
 			mobj = lupeAnime.mobj;
