@@ -114,8 +114,6 @@ typedef struct {
 extern "C" {
 #endif
 
-void LaunchDebugger(const char *msg);
-
 void ExitVenus(void);
 
 void VenusShell(void);

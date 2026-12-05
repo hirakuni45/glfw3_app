@@ -582,6 +582,8 @@ static short GetShort(const short *ptr)
 	return (val >> 8) | ((val << 8) & 0xff00);
 }
 
+static uint8_t pauseTask = 0;
+
 static void EntryGameInit(void)
 {
 	ToBlackScreen();
@@ -677,6 +679,8 @@ static void EntryGameInit(void)
 	playerNo = 0;
 	gamePadTrigger = 0;
 
+	pauseTask = 0;
+
 	KillTask(EntryGameInit);
 	CreateTask(MainGame3D);
 }
@@ -685,6 +689,10 @@ static void MainGame3D(void)
 {
 	// タスク管理から除いたので付けたし（パッド関係のサービス）
 	SyncBlanking();
+
+	if(pauseTask != 0) {
+		return;
+	}
 
 ///	if(padStatus[0] & 5) {
 	{
@@ -740,9 +748,9 @@ static void MainGame3D(void)
 			return;
 		}
 	} else {
-		if((gamePadTrigger & SATURN_PAD_START)!=0 && gameMode!=0) {
+		if((gamePadTrigger & SATURN_PAD_START) != 0 && gameMode != 0) {
 			gamePauseEnable ^= 1;
-			if(gamePauseEnable==0) {
+			if(gamePauseEnable == 0) {
 				TurnIntoDark(80);
 				cdFadeLevel = 3;
 			} else {
@@ -756,8 +764,8 @@ static void MainGame3D(void)
 		st = Game3D();
 	}
 
-	// SH2 スレーブ CPU のタスク
-///	ServiceSlave();
+	// SATURN/SH2 スレーブ CPU のタスク
+	ServiceSlave();
 
 	if(st < 0) {
 		slaveTaskNo = 0;
@@ -818,11 +826,37 @@ static int Game3D(void)
 				MobjInfoTexts(320, 190, 1, "EXPLORERS/PRESS START BUTTON");
 			}
 		}
+		pauseTask = 0;
 	} else {
-		ServiceStatus();
-		if(gamePadLevel) outTimer = 0;
-		else outTimer++;
-		if(outTimer >= (30 * tvFrame) && flashSegaEnable != 0) f = -1;
+		PLAYER *ply = &playerTab[playerNo];
+
+		int f;
+		if(slaveTaskNo >= 20 && slaveTaskNo <= 25) f = 0; else f = 1;
+
+		if(pauseTask == 0) {
+			if((gamePadTrigger & SATURN_PAD_A) != 0 && f == 1) {  // goto Playing manual
+				pauseTask++;
+			}
+
+			ServiceStatus();
+
+			if(gamePadLevel) outTimer = 0;
+			else outTimer++;
+			if(outTimer >= (30 * tvFrame) && flashSegaEnable != 0) f = -1;
+
+		} else if(pauseTask == 1) {
+			InitPlayingManual(ply->tableNo);
+			pauseTask++;
+		} else if(pauseTask == 2) {
+			int ret = MainPlayingManual();
+			if(ret != 0) {
+				pauseTask++;
+			}
+		} else if(pauseTask == 3) {
+			ClosePlayingManual();
+			if(ply->multiBallGo) SetDiffAnime(ply->tableNo);
+			pauseTask = 0;
+		}
 	}
 
 	PresetBGposition(vibrXo, vibrYo);

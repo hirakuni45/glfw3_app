@@ -30,9 +30,7 @@ static void ExtractOffsetForVDP2(const uint8_t *image, uint8_t *out, int ofs, in
 
 int clutIdxMOBJ, clutTopMOBJ;
 
-#if 0
-static VDP1_CMD *cmdPtr, cmdBuff[MOBJ_COMMAND_MAX+1];
-#endif
+/// static VDP1_CMD *cmdPtr, cmdBuff[MOBJ_COMMAND_MAX+1];
 static MOBJ *mobjPtr = NULL, mobjBuff[MOBJ_MAX];
 static uint16_t *imagePtr;
 static int clutIdxBG, clutTopBG;
@@ -62,54 +60,49 @@ void ResetBackground(void)
 void OpenMotionObject(int ox, int oy)
 {
 	start_motion_object();
-#if 0
-	cmdPtr = &cmdBuff[0];
 
-	cmdPtr->ctrl = VDP1_CMD_SYS_CLIP;
-	cmdPtr->link = 0;
-	cmdPtr->cx = SPR_WIDTH - 1;
-	cmdPtr->cy = SPR_HEIGHT - 1;
-	cmdPtr++;
+///	cmdPtr = &cmdBuff[0];
 
-	cmdPtr->ctrl = VDP1_CMD_REL_POS;
-	cmdPtr->link = 0;
-	cmdPtr->ax = ox;
-	cmdPtr->ay = oy;
-	cmdPtr++;
-#endif
+///	cmdPtr->ctrl = VDP1_CMD_SYS_CLIP;
+///	cmdPtr->link = 0;
+///	cmdPtr->cx = SPR_WIDTH - 1;
+///	cmdPtr->cy = SPR_HEIGHT - 1;
+///	cmdPtr++;
+
+///	cmdPtr->ctrl = VDP1_CMD_REL_POS;
+///	cmdPtr->link = 0;
+///	cmdPtr->ax = ox;
+///	cmdPtr->ay = oy;
+///	cmdPtr++;
 }
 
 void SetupUsrClip(CLIP *clip)
 {
-#if 0
-	cmdPtr->ctrl = VDP1_CMD_USR_CLIP;
-	cmdPtr->link = 0;
-	cmdPtr->ax = clip->xt;
-	cmdPtr->ay = clip->yt;
-	cmdPtr->cx = clip->xb - 1;
-	cmdPtr->cy = clip->yb - 1;
-	cmdPtr++;
-#endif
+///	cmdPtr->ctrl = VDP1_CMD_USR_CLIP;
+///	cmdPtr->link = 0;
+///	cmdPtr->ax = clip->xt;
+///	cmdPtr->ay = clip->yt;
+///	cmdPtr->cx = clip->xb - 1;
+///	cmdPtr->cy = clip->yb - 1;
+///	cmdPtr++;
 }
 
 void SetupRelativePosition(POINT *pos)
 {
-#if 0
-	cmdPtr->ctrl = VDP1_CMD_REL_POS;
-	cmdPtr->link = 0;
-	cmdPtr->ax = pos->x;
-	cmdPtr->ay = pos->y;
-	cmdPtr++;
-#endif
+///	cmdPtr->ctrl = VDP1_CMD_REL_POS;
+///	cmdPtr->link = 0;
+///	cmdPtr->ax = pos->x;
+///	cmdPtr->ay = pos->y;
+///	cmdPtr++;
 }
 
 void InstallCLUT(const uint8_t *ptr, int type)
 {
-	if(type==CLUT_MODE_VDP1) {
+	if(type == CLUT_MODE_VDP1) {
 		if(clutIdxMOBJ >= 512) return;
 		int j = *ptr++;
 		j++;
-// printf("  clut VDP1: %d, %d\n", clutIdxMOBJ, j);
+//	printf("CLUT: %d\n", clutIdxMOBJ);
 		clutTopMOBJ = clutIdxMOBJ;
 		SetCLUTs(clutIdxMOBJ, j, ptr);
 		if(j <= 16) clutIdxMOBJ += 16;
@@ -119,7 +112,6 @@ void InstallCLUT(const uint8_t *ptr, int type)
 	} else {
 		if(clutIdxBG >= 256) return;
 		int j = *ptr++;
-// printf("  clut VDP2: %d, %d\n", clutIdxMOBJ, j);
 		j++;
 		clutTopBG = clutIdxBG;
 		SetCLUTs(clutIdxBG, j, ptr);
@@ -145,7 +137,6 @@ void InstallMotionObject(const char *name, ANIME *anm)
 	anm->mobj = mobjPtr;
 	anm->anime = anm->speed = 0;
 	if(name == NULL) {
-		printf("InstallMotionObject NULL name\n");
 		anm->mobj = mobjPtr;
 		clutTopMOBJ = clutIdxMOBJ;
 		PresetImageSub(anm->x, anm->y, anm->count);
@@ -201,21 +192,19 @@ void SetupObject(const MOBJ *obj)
 	tmp.chasiz = obj->chasiz;
 	tmp.cx = obj->h;
 	setup_motion_object(&tmp);
-//	printf("MOBJ: %d, %d, (%d), %04X\n", obj->x, obj->y, obj->chasiz, obj->chaptr);
-#if 0
-	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
 
-	cmdPtr->ctrl = obj->flip;
-	cmdPtr->link = 0;
-	cmdPtr->mode = obj->mode | VDP1_MODE_ECD_OFF;
-	cmdPtr->color = obj->color;
-	cmdPtr->chaptr = obj->chaptr;
-	cmdPtr->chasiz = obj->chasiz;
-	cmdPtr->ax = obj->x;
-	cmdPtr->ay = obj->y;
-	cmdPtr->grsptr = 0;
-	cmdPtr++;
-#endif
+///	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
+
+///	cmdPtr->ctrl = obj->flip;
+///	cmdPtr->link = 0;
+///	cmdPtr->mode = obj->mode | VDP1_MODE_ECD_OFF;
+///	cmdPtr->color = obj->color;
+///	cmdPtr->chaptr = obj->chaptr;
+///	cmdPtr->chasiz = obj->chasiz;
+///	cmdPtr->ax = obj->x;
+///	cmdPtr->ay = obj->y;
+///	cmdPtr->grsptr = 0;
+///	cmdPtr++;
 }
 
 void SetupObjectLine(int x0, int y0, int x1, int y1, int c)
@@ -233,19 +222,18 @@ void SetupObjectLine(int x0, int y0, int x1, int y1, int c)
 	tmp.chasiz = 0;
 	tmp.cx = 0;
 	setup_motion_object(&tmp);
-#if 0
-	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
 
-	cmdPtr->ctrl = 0x0006;
-	cmdPtr->link = 0;
-	cmdPtr->mode = 0x08c0;
-	cmdPtr->color = c;
-	cmdPtr->ax = x0;
-	cmdPtr->ay = y0;
-	cmdPtr->bx = x1;
-	cmdPtr->by = y1;
-	cmdPtr++;
-#endif
+///	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
+
+///	cmdPtr->ctrl = 0x0006;
+///	cmdPtr->link = 0;
+///	cmdPtr->mode = 0x08c0;
+///	cmdPtr->color = c;
+///	cmdPtr->ax = x0;
+///	cmdPtr->ay = y0;
+///	cmdPtr->bx = x1;
+///	cmdPtr->by = y1;
+///	cmdPtr++;
 }
 
 void SetupObjectLineWithMesh(int x0, int y0, int x1, int y1, int c)
@@ -263,19 +251,18 @@ void SetupObjectLineWithMesh(int x0, int y0, int x1, int y1, int c)
 	tmp.chasiz = 0;
 	tmp.cx = 0;
 	setup_motion_object(&tmp);
-#if 0
-	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
 
-	cmdPtr->ctrl = 0x0006;
-	cmdPtr->link = 0;
-	cmdPtr->mode = 0x09c0;
-	cmdPtr->color = c;
-	cmdPtr->ax = x0;
-	cmdPtr->ay = y0;
-	cmdPtr->bx = x1;
-	cmdPtr->by = y1;
-	cmdPtr++;
-#endif
+///	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
+
+///	cmdPtr->ctrl = 0x0006;
+///	cmdPtr->link = 0;
+///	cmdPtr->mode = 0x09c0;
+///	cmdPtr->color = c;
+///	cmdPtr->ax = x0;
+///	cmdPtr->ay = y0;
+///	cmdPtr->bx = x1;
+///	cmdPtr->by = y1;
+///	cmdPtr++;
 }
 
 #if 0
@@ -293,11 +280,9 @@ void SetupObjectFrame(int x0, int y0, int x1, int y1, int c)
 	cmdPtr->dx = x0; cmdPtr->dy = y1;
 	cmdPtr++;
 }
-#endif
 
 void SetupObjectBox(int x0, int y0, int x1, int y1, int c)
 {
-#if 0
 	if(cmdPtr >= &cmdBuff[MOBJ_COMMAND_MAX]) return;
 
 	cmdPtr->ctrl = 0x0004;
@@ -309,8 +294,8 @@ void SetupObjectBox(int x0, int y0, int x1, int y1, int c)
 	cmdPtr->cx = x1; cmdPtr->cy = y1;
 	cmdPtr->dx = x0; cmdPtr->dy = y1;
 	cmdPtr++;
-#endif
 }
+#endif
 
 void SetupObjectPolyline(POINT *pt, int c)
 {

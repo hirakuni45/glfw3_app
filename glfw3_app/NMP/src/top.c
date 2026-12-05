@@ -11,8 +11,8 @@
 /														/
 /	ボール・シュミレーター装置依存部分（ＴＯＰ）			/
 /														/
-/	高解像画面モード（６４０Ｘ４４８）仕様					/
-/	ＢＧ：２５６色、ＭＯＢＪ：２５６						/
+/	高解像画面モード（６４０Ｘ４４８）仕様                 /
+/	ＢＧ：２５６色、ＭＯＢＪ：２５６                       /
 /														/
 /------------------------------------------------------*/
 // #include <sega_xpt.h>
@@ -28,27 +28,21 @@
 #include "cdfs.h"
 #include "task.h"
 #include "mobj.h"
+#include "fnc.h"
+#include "flags.h"
 #include "top.h"
 
-#define SMPC_RECIVE_MAX	128
-
-extern void InitFunctions(void);
-extern void EntryMainMenu(void);
-extern void InitTimerTask(void);
-extern void EntryTimerTask(void (*)(void));
-extern void ExitTimerTask(void);
-extern void MainPlasmaTask(void);
-extern void ReciveValues(int);
+/// #define SMPC_RECIVE_MAX	128
 
 static void SetupUserBreak(void);
 static void LaunchUserBreak(void);
 
-static void InstallInterruptTask(void);
-static void InitSMPC(void);
-static void EntrySMPC(void);
-static void ServiceSMPC(void);
+/// static void InstallInterruptTask(void);
+/// static void InitSMPC(void);
+/// static void EntrySMPC(void);
+/// static void ServiceSMPC(void);
 
-static int TakePeriId(unsigned char *, int, unsigned char *);
+/// static int TakePeriId(unsigned char *, int, unsigned char *);
 static void ServiceInputMethod(uint32_t padbits);
 
 /// static const unsigned short vramCycle[] = {
@@ -56,8 +50,8 @@ static void ServiceInputMethod(uint32_t padbits);
 ///	0xffff,0xffff,			/* V-RAM A1 */
 ///	0xfe44,0xffff,			/* V-RAM B0 */
 ///	0xffff,0xffff };		/* V-RAM B1 */
-static short smpcPtr = 0;
-static volatile char turnSMPC, flagSMPC = 0;
+/// static short smpcPtr = 0;
+/// static volatile char turnSMPC, flagSMPC = 0;
 static unsigned char timeData[16];
 /// static unsigned char portData[SMPC_RECIVE_MAX], portLevel[SMPC_RECIVE_MAX];
 /// static const unsigned short smpcIdTbl[] = {
@@ -86,7 +80,7 @@ volatile uint16_t slaveSync;
 
 char soundDrive = 0;
 char soundSeq = 0;
-// short mxFlag = 0;
+/// short mxFlag = 0;
 short tvFrame;
 
 uint32_t clutBuff[CLUT_MAX];
@@ -113,16 +107,16 @@ void main_nmp(int no)
 }
 
 /*----------------------------------------------/
-/	Screen style intializations		/
+/	Screen style intializations					/
 /----------------------------------------------*/
 void SetupScreenStyle(int type)
 {
-	char	c;
+///	char	c;
 ///	SclConfig	scfg;
 ///	SclVramConfig	tp;
 ///	Uint8  *VRAM;
 
-	smpcPtr = 0;
+///	smpcPtr = 0;
 
 ///	SCL_Vdp2Init();
 ///	SCL_SetDisplayMode(SCL_DOUBLE_INTER, SCL_224LINE, SCL_HIRESO_A);
@@ -170,18 +164,18 @@ void SetupScreenStyle(int type)
 ///		SCL_Scale(FIXED(1.0), FIXED(1.0));
 ///	SCL_Close();
 
-	SyncBlanking();
-	SyncBlanking();
-	SyncBlanking();
-	SyncBlanking();
-	SyncBlanking();
-	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
 }
 
 /*----------------------------------------------/
-/						/
-/	ＢＧ側（ＶＤＰ２）ＶＲＡＭクリア	/
-/						/
+/												/
+/	ＢＧ側（ＶＤＰ２）ＶＲＡＭクリア				/
+/												/
 /----------------------------------------------*/
 void ClearBackGroundScreen(void)
 {
@@ -203,12 +197,12 @@ void ToBlackScreen(void)
 	ClearCLUT();
 	ClearBackGroundScreen();
 	SyncBlanking();
-	SyncBlanking();
-	SyncBlanking();
-	SyncBlanking();
-	SyncBlanking();
-	SyncBlanking();
-	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
 	clutTransMask = 0;
 }
 
@@ -294,16 +288,16 @@ static void InstallInterruptTask(void)
 /--------------------------------------------------*/
 static void InitSMPC(void)
 {
-	int	i;
+///	int	i;
 
 ///	*(unsigned char *)SATURN_PORT_PSEL = 0;
 ///	*(unsigned char *)SATURN_PORT_EXLE = 0;
 ///	*(unsigned char *)SATURN_PORT_DDR1 = 0;
 ///	*(unsigned char *)SATURN_PORT_DDR2 = 0;
 ///	for(i=0; i<SMPC_RECIVE_MAX; ++i) portData[i] = portLevel[i] = 0xff;
-	turnSMPC = -1;
-	flagSMPC = 1;
-	smpcPtr = 0;
+///	turnSMPC = -1;
+///	flagSMPC = 1;
+///	smpcPtr = 0;
 }
 
 static void EntrySMPC(void)
@@ -379,29 +373,29 @@ void GetDateTime(DateTime *ptr)
 	ptr->sec = 0;
 }
 
+#if 0
 void SetCommandSMPC(int cmd)
 {
-	volatile unsigned char *ptr;
+///	volatile unsigned char *ptr;
 
-	flagSMPC = 0;
+///	flagSMPC = 0;
 ///	while(turnSMPC >= 0) SyncBlanking();
-	SyncBlanking();
-	SyncBlanking();
-	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
 ///	ptr = (volatile unsigned char *)SATURN_SMPC_SF;
 ///	while((*ptr & 1)==1) ;
 ///	*ptr = 1;
 ///	*(volatile unsigned char *)SATURN_SMPC_CMD = cmd;
 ///	while((*ptr & 1)==1) ;
-	SyncBlanking();
-	SyncBlanking();
-	SyncBlanking();
-	flagSMPC = 1;
+///	SyncBlanking();
+///	SyncBlanking();
+///	SyncBlanking();
+///	flagSMPC = 1;
 }
 
 int TakePeriData(unsigned char *dst, int id, unsigned char *src)
 {
-#if 0
 	int	i, j, k, f, p;
 	unsigned char c, *top;
 
@@ -440,8 +434,6 @@ int TakePeriData(unsigned char *dst, int id, unsigned char *src)
 	if(f >= 0) break;
 	}
 	return f;
-#endif
-return 0;
 }
 
 static int TakePeriId(unsigned char *dst, int id, unsigned char *src)
@@ -456,11 +448,12 @@ static int TakePeriId(unsigned char *dst, int id, unsigned char *src)
 ///	return s + 1;
 return 1;
 }
+#endif
 
 /*----------------------------------------------/
-/						/
-/	V-SYNC interrupt routines.		/
-/						/
+/												/
+/	V-SYNC interrupt routines.					/
+/												/
 /----------------------------------------------*/
 void SyncBlanking(void)
 {

@@ -52,6 +52,7 @@ static const char *playerNoTables[] = { "1", "2" };
 static int ServiceDiffAnime(void);
 static void InitMultiInfo(void);
 static void ServiceMultiInfo(void);
+static void ExtractBitFrame(const int *in);
 
 /*----------------------------------------------/
 /	SPACEING, BAR_SPACE, UNDER_LINE_OFFSET	/
@@ -3497,25 +3498,35 @@ void InitDiffAnime(int x, int y, const uint8_t *ptr)
 	difAnimePosX = x;
 	difAnimePosY = y;
 	difAnimeTop++;
-	i  = *difAnimeTop++; i <<= 8;
-	i |= *difAnimeTop++; i <<= 8;
-	i |= *difAnimeTop++;
+	i  = *(const uint8_t *)difAnimeTop++;
+	i <<= 8;
+	i |= *(const uint8_t *)difAnimeTop++;
+	i <<= 8;
+	i |= *(const uint8_t *)difAnimeTop++;
 
-	difAnimeTotal  = *difAnimeTop++; difAnimeTotal <<= 8;
-	difAnimeTotal |= *difAnimeTop++;
-	difAnimeWidth  = *difAnimeTop++; difAnimeWidth <<= 8;
-	difAnimeWidth |= *difAnimeTop++;
-	difAnimeHeight  = *difAnimeTop++; difAnimeHeight <<= 8;
-	difAnimeHeight |= *difAnimeTop++;
+	difAnimeTotal  = *(const uint8_t *)difAnimeTop++;
+	difAnimeTotal <<= 8;
+	difAnimeTotal |= *(const uint8_t *)difAnimeTop++;
+/// printf("DiffAnime Total: %d\n", difAnimeTotal);
+	difAnimeWidth  = *(const uint8_t *)difAnimeTop++;
+	difAnimeWidth <<= 8;
+	difAnimeWidth |= *(const uint8_t *)difAnimeTop++;
+/// printf("DiffAnime Width: %d\n", difAnimeWidth);
+	difAnimeHeight  = *(const uint8_t *)difAnimeTop++;
+	difAnimeHeight <<= 8;
+	difAnimeHeight |= *(const uint8_t *)difAnimeTop++;
+/// printf("DiffAnime Height: %d\n", difAnimeHeight);
 
 	k = 0;
-	for(i=0; i<difAnimeTotal; ++i) {
-	difAnimeKey[i] = *difAnimeTop++;
-	j  = *difAnimeTop++; j <<= 8;
-	j |= *difAnimeTop++; j <<= 8;
-	j |= *difAnimeTop++;
-	difAnimeSize[i] = k;
-	k += j;
+	for(int i = 0; i < difAnimeTotal; ++i) {
+		difAnimeKey[i] = *difAnimeTop++;
+		j  = *(const uint8_t *)difAnimeTop++;
+		j <<= 8;
+		j |= *(const uint8_t *)difAnimeTop++;
+		j <<= 8;
+		j |= *(const uint8_t *)difAnimeTop++;
+		difAnimeSize[i] = k;
+		k += j;
 	}
 
 	difAnimePtr = NULL;
@@ -3527,140 +3538,148 @@ void InitDiffAnime(int x, int y, const uint8_t *ptr)
 
 static int ServiceDiffAnime(void)
 {
-	int	i, j, x, y;
-	char c, *put;
-	const char *get;
-
 	if(difAnimePtr == NULL) return 0;
 	else if(difAnimeCount != difAnimeFrame) {
-	difAnimeCount++;
-	return 1;
+		difAnimeCount++;
+		return 1;
+	} else {
+		difAnimeCount = 0;
+		difAnimePtr++;
 	}
-	else { difAnimeCount = 0; difAnimePtr++; }
 
-	i = *difAnimePtr;
+	int i = *difAnimePtr;
 	if(i < 0) return 0;
 
-	get = difAnimeTop + difAnimeSize[i];
-	put = difAnimeStorePtr;
-	if(difAnimeKey[i]=='>') {
-	difAnimeOpcode1 = *(unsigned char *)get++;
-	difAnimeOpcode2 = *(unsigned char *)get++;
+	const char *get = difAnimeTop + difAnimeSize[i];
+	char *put = difAnimeStorePtr;
+	if(difAnimeKey[i] == '>') {
+		difAnimeOpcode1 = *(unsigned char *)get++;
+		difAnimeOpcode2 = *(unsigned char *)get++;
 	}
+	int	x, y;
 	x = y = 0;
 	do {
-	c = *get++;
-	if(c==difAnimeOpcode1) {
-		c = *get++;
-		j = *(unsigned char *)get++;
-		if(j==0) j = 256;
-		while(j) {
-			if(c==difAnimeOpcode2) put++;
-			else { if(c) *put = c; put++; }
-			x++;
-			if(x >= difAnimeWidth) {
-				x = 0;
-				y++;
-				put += difAnimeOffset;
+		char c = *get++;
+		if(c == difAnimeOpcode1) {
+			c = *get++;
+			int j = *(unsigned char *)get++;
+			if(j == 0) j = 256;
+			while(j) {
+				if(c == difAnimeOpcode2) put++;
+				else { if(c) *put = c; put++; }
+				x++;
+				if(x >= difAnimeWidth) {
+					x = 0;
+					y++;
+					put += difAnimeOffset;
 				}
-			j--;
+				j--;
 			}
+		} else if(c == difAnimeOpcode2) {
+			put++;
+			x++;
+		} else {
+			if(c) *put = c;
+			x++;
+			put++;
 		}
-	else if(c==difAnimeOpcode2) { put++; x++; }
-	else { if(c) *put = c; x++; put++; }
 
-	if(x >= difAnimeWidth) {
-		x = 0;
-		y++;
-		put += difAnimeOffset;
+		if(x >= difAnimeWidth) {
+			x = 0;
+			y++;
+			put += difAnimeOffset;
 		}
 	} while(y < difAnimeHeight) ;
 	return -1;
 }
 
+static int slaveSubTask = 0;
+static const char *slavePtr;
+
 void ServiceSlave(void)
 {
-	int	k, *p;
+	int	k, no, *p;
 	const char *ptr;
-	unsigned short	*dst;
+	uint16_t *dst;
 
-///	for( ; ; )
-///	{
-///	i = GetCashThruShort((char *)&slaveTaskNo);
-	int i = slaveTaskNo;
-	int l = i;
-	uint16_t j;
-	switch(i)
+	switch(slaveTaskNo)
 	{
 	case 0:
-///		j = GetCashThruChar(&slaveSync);
-		j = slaveSync;
-///		while(j == GetCashThruChar(&slaveSync)) ;
-		while(j == slaveSync) {
-			return;
-		}
+		slaveSubTask = 0;
 		break;
 	case 1:
 	case 24:
-		InitDiffAnime(195, 0, GetResource("MOVI", 0));
-		difAnimePtr = difAnimeArk0;
-		goto movieFrd;
-	case 22:
-		InitDiffAnime(232, 0, GetResource("MOVI", 0));
-		difAnimePtr = difAnimeDrm0;
-		goto movieFrd;
-	case 20:
-		InitDiffAnime(434, 22, GetResource("MOVI", 0));
-		difAnimePtr = difAnimeDrm0;
-movieFrd:
-		j = 1;
-		while(j != 0) {
-///			k = GetCashThruShort((char *)&slaveTaskNo);
-			k = slaveTaskNo;
-///			j = GetCashThruChar(&slaveSync);
-			j = slaveSync;
-///			while(j == GetCashThruChar(&slaveSync)) ; 
-			while(j == slaveSync) ; 
-///			while((GetCashThruChar(&infoPause))==0) ; 
-			while(infoPause == 0) ; 
-			j = ServiceDiffAnime();
+		if(slaveSubTask == 0) {
+			InitDiffAnime(195, 0, GetResource("MOVI", 0));
+			difAnimePtr = difAnimeArk0;
+			slaveSubTask++;
+		} else {
+			goto movieFrd;
 		}
-///		k = GetCashThruShort((char *)&slaveTaskNo);
-		k = slaveTaskNo;
-		if(k!=l) goto slaveEscape;
-		slaveTaskNo = 0;
+		break;
+	case 22:
+		if(slaveSubTask == 0) {
+			InitDiffAnime(232, 0, GetResource("MOVI", 0));
+			difAnimePtr = difAnimeDrm0;
+			slaveSubTask++;
+		} else {
+			goto movieFrd;
+		}
+		break;
+	case 20:
+		if(slaveSubTask == 0) {
+			InitDiffAnime(434, 22, GetResource("MOVI", 0));
+			difAnimePtr = difAnimeDrm0;
+			slaveSubTask++;
+		} else {
+			goto movieFrd;
+		}
+		break;
+movieFrd:
+		if(infoPause == 0) {
+		} else {
+			int j = ServiceDiffAnime();
+			if(j == 0) {
+				slaveSubTask = 0;
+				slaveTaskNo = 0;
+			}
+		}
 		break;
 
 	case 2:
 	case 25:
-		InitDiffAnime(195, 0, GetResource("MOVI", 0));
-		difAnimePtr = difAnimeArk1;
-		goto movieBkd;
-	case 23:
-		InitDiffAnime(232, 0, GetResource("MOVI", 0));
-		difAnimePtr = difAnimeDrm1;
-		goto movieBkd;
-	case 21:
-		InitDiffAnime(434, 22, GetResource("MOVI", 0));
-		difAnimePtr = difAnimeDrm1;
-movieBkd:
-		j = 1;
-		while(j) {
-///			k = GetCashThruShort((char *)&slaveTaskNo);
-			k = slaveTaskNo;
-/*			if(k!=l) goto slaveEscape;	*/
-///			j = GetCashThruChar(&slaveSync);
-			j = slaveSync;
-///			while(j == GetCashThruChar(&slaveSync)) ; 
-			while(j == slaveSync) ; 
-///			while((GetCashThruChar(&infoPause))==0) ; 
-			while(infoPause == 0) ; 
-			j = ServiceDiffAnime();
+		if(slaveSubTask == 0) {
+			InitDiffAnime(195, 0, GetResource("MOVI", 0));
+			difAnimePtr = difAnimeArk1;
+			slaveSubTask++;
+		} else {
+			goto movieBkd;
 		}
-///		k = GetCashThruShort((char *)&slaveTaskNo);
-		k = slaveTaskNo;
-		if(k != l) goto slaveEscape;
-		slaveTaskNo = 0;
+	case 23:
+		if(slaveSubTask == 0) {
+			InitDiffAnime(232, 0, GetResource("MOVI", 0));
+			difAnimePtr = difAnimeDrm1;
+			slaveSubTask++;
+		} else {
+			goto movieBkd;
+		}
+	case 21:
+		if(slaveSubTask == 0) {
+			InitDiffAnime(434, 22, GetResource("MOVI", 0));
+			difAnimePtr = difAnimeDrm1;
+			slaveSubTask++;
+		} else {
+			goto movieBkd;
+		}
+movieBkd:
+		if(infoPause == 0) break;
+		{
+			int j = ServiceDiffAnime();
+			if(j == 0) {
+				slaveTaskNo = 0;
+				slaveSubTask = 0;
+			}
+		}
 		break;
 	case 3:
 	case 4:
@@ -3679,47 +3698,49 @@ movieBkd:
 	case 17:
 	case 18:
 	case 19:
-		dst = color4Address;
-		for(int j = 0; j < ((256*96) >> 2); ++j) {
-			*dst++ = 0;
-		}
+		if(infoPause == 0) break; 
 
-		ptr = anime4Ctables[i - 3];
-		while((i = *ptr++) != -1) {
-			p = (int *)GetResource("IF04", i);
-			for(int i = 0; i < 4; ++i) {
-///				j = GetCashThruChar(&slaveSync);
-				j = slaveSync;
-///				while(j == GetCashThruChar(&slaveSync)) ; 
-				while(j == slaveSync) ; 
-				while(infoPause == 0) ; 
-///				k = GetCashThruShort((char *)&slaveTaskNo);
-				k = slaveTaskNo;
-				if(k >= 0 && k != l) goto slaveEscape;
+		if(slaveSubTask == 0) {
+			dst = color4Address;
+			for(int j = 0; j < ((256 * 96) >> 2); ++j) {
+				*dst++ = 0;
 			}
+			slavePtr = anime4Ctables[slaveTaskNo - 3];
+			slaveSubTask++;
+		} else if(slaveSubTask == 1) {
+			int no = *slavePtr++;
+			const int *p = (int *)GetResource("IF04", no);
 			ExtractBitFrame(p);
+			slaveSubTask++;
+		} else if(slaveSubTask == 2) {
+			slaveSubTask++;
+		} else if(slaveSubTask == 3) {
+			slaveSubTask++;
+		} else if(slaveSubTask == 4) {
+			slaveSubTask++;
+		} else if(slaveSubTask == 5) {
+			if(*slavePtr != -1) {
+				slaveSubTask = 1;
+			} else {
+				slaveSubTask++;
+			}
+		} else if(slaveSubTask == 6) {
+			dst = color4Address;
+			for(int j = 0; j < ((256 * 96) >> 2); ++j) {
+				*dst++ = 0;
+			}
+			slaveSubTask = 0;
+			slaveTaskNo = 0;
 		}
-		dst = color4Address;
-		for(int j = 0; j < ((256 * 96) >> 2); ++j) {
-			*dst++ = 0;
-		}
-
-///		k = GetCashThruShort((char *)&slaveTaskNo);
-		k = slaveTaskNo;
-		if(k >= 0 && k != l) goto slaveEscape;
-		slaveTaskNo = 0;
 		break;
 	default:
 		break;
 	}
-slaveEscape:
-///	}
-	return;
 }
 
-void ExtractBitFrame(int *in)
+static void ExtractBitFrame(const int *in)
 {
-	uint8_t *ptr = (uint8_t *)in;
+	const uint8_t *ptr = (uint8_t *)in;
 	MOBJ *mobj = info2Anime.mobj;
 	uint16_t *dst = (uint16_t *)get_VDP1_VRAM_TOP();
 	dst += mobj->chaptr << 2;

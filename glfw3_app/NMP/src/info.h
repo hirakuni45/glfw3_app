@@ -280,6 +280,8 @@ void ServiceSlave(void);
 void SetMultiInfo(int, int);
 void SetDiffAnime(int no);
 
+void Install16ColorObject(ANIME *anm);
+
 extern ANIME fontAnime, infoAnime, ifonAnime, info2Anime;
 extern char infoPause;
 extern const char *infoText[8];

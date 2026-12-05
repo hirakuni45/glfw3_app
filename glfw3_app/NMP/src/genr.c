@@ -974,13 +974,7 @@ int ServiceGeneralRule(void)
 
 	PLAYER *ply = &playerTab[playerNo];
 	ServiceBGM(ply);
-#if 0
-	static short genModeLast = 0;
-	if(genModeLast != generalMode) {
-		printf("GenMode: %d\n", generalMode);
-		genModeLast = generalMode;
-	}
-#endif
+
 	int f = 0;
 	switch(generalMode)
 	{
@@ -2684,14 +2678,14 @@ void ServiceStatus(void)
 
 	int f;
 	if(slaveTaskNo >= 20 && slaveTaskNo <= 25) f = 0; else f = 1;
-
+#if 0
 	if((gamePadTrigger & SATURN_PAD_A) != 0 && f == 1) {
 		InitPlayingManual(ply->tableNo);
 		MainPlayingManual();
 		if(ply->multiBallGo) SetDiffAnime(ply->tableNo);
 		return;
 	}
-
+#endif
 	short j = infoTextNo;
 	infoTextNo = 0;
 	if((vsyncCounter & 31) < 27) {
@@ -2768,26 +2762,24 @@ static void ServiceBGM(PLAYER *ply)
 
 static void ServiceJackpotArrow(PLAYER *ply)
 {
-	int	i, j, k;
-
 	if(optionMenuPad[OPTION_NO_ARROW]==0) return;
 
-	j = ply->tableNo * 12;
-	for(i=0; i<6; ++i) {
-	k = arrowJackpotLiteTables[j];
-	if(lightCommand[k]==LIGHT_TURN_BLINK) {
-	k = arrowJackpotLiteTables[j + 1];
-	if((vsyncCounter & 31) < 11 && k >= 0) MobjArrow(k);
+	int j = ply->tableNo * 12;
+	for(int i = 0; i < 6; ++i) {
+		int k = arrowJackpotLiteTables[j];
+		if(lightCommand[k]==LIGHT_TURN_BLINK) {
+			k = arrowJackpotLiteTables[j + 1];
+			if((vsyncCounter & 31) < 11 && k >= 0) MobjArrow(k);
 		}
-	j += 2;
+		j += 2;
 	}
 }
 
 void ServicePlayerInfo(PLAYER *ply)
 {
-	int	x, y, i;
+	int	x, y;
 
-	if(optionMenuPad[OPTION_NO_PLAYER] != 0 && trialEnable==0 && geEnable==0) {
+	if(optionMenuPad[OPTION_NO_PLAYER] != 0 && trialEnable == 0 && geEnable == 0) {
 		x = MobjScore(0, -1, ply->score);
 		MobjScore(16 - x, 16, ply->score);
 		MobjScore(640 - 16, 16, (ply+1)->score);
@@ -2807,9 +2799,9 @@ void ServicePlayerInfo(PLAYER *ply)
 void ServicePlayerSelector(void)
 {
 	if(playerSwap) {
-	playerNo++;
-	playerNo &= 1;
-	playerSwap = 0;
+		playerNo++;
+		playerNo &= 1;
+		playerSwap = 0;
 	}
 }
 

@@ -14,12 +14,8 @@
 #include "cdfs.h"
 #include "top.h"
 #include "mw.h"
+#include "flags.h"
 #include "saturn.h"
-
-extern short monitorFlag;
-extern volatile unsigned short padTriggerP[], padTriggerN[];
-extern volatile short mouseX, mouseY, mouseB, mouseT;
-extern char multiPlayerEnable;
 
 static void DebugExitTask(void);
 
@@ -309,6 +305,7 @@ static PART windowDebug[] = {
 	NULL	},
 };
 
+#if 0
 void LaunchDebugger(const char *msg)
 {
 	WINDOW	*win;
@@ -335,6 +332,7 @@ void LaunchDebugger(const char *msg)
 	if(debugExit) break;
 	}
 }
+#endif
 
 static void DebugExitTask(void)
 {
@@ -362,7 +360,7 @@ void VenusShell(void)
 	WINDOW	*docw, *arena, *vect, *cine;
 	char	*ptr;
 
-	multiPlayerEnable = 0;
+///	multiPlayerEnable = 0;
 
 	LaunchResource("SYSTEM.RES");
 

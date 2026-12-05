@@ -22,7 +22,8 @@ void ServiceBrightClut(int top, int cnt);
 void EntryManual(void);
 void MainManual(void);
 void InitPlayingManual(int);
-void MainPlayingManual(void);
+int MainPlayingManual(void);
+void ClosePlayingManual(void);
 
 void EntryStaffRoll(void);
 
