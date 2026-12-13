@@ -1,0 +1,82 @@
+//=========================================================================//
+/*! @file
+	@brief  SH-1/2/DSP DisAssembler
+	@author 平松邦仁 (hira@rvf-rc45.net)
+	@copyright	Copyright (C) 2026 Kunihito Hiramatsu @n
+				Released under the MIT license @n
+				https://github.com/hirakuni45/glfw3_app/blob/master/LICENSE
+*/
+//=========================================================================//
+#include "sh.hpp"
+
+namespace {
+
+	static constexpr int version_y_ = 2026;
+	static constexpr int version_m_ = 12;
+	static constexpr int version_d_ = 14;
+
+	SH::disasm disasm_;
+	SH::disasm::CPU_TYPE cpu_type_;
+
+	void help_(const char* cmd) noexcept
+	{
+		std::cout << std::format("SH-1/2/DSP DisAssembler Version {}.{:02}{:02}", (version_y_ % 100), version_m_, version_d_) << std::endl;
+		std::cout << std::format("Copyright (C) 2026 Hiramatsu Kunihito (hira@rvf-rc45.net)") << std::endl;
+		std::cout << std::format("usage:") << std::endl;
+		auto p = strrchr(cmd, '\\');
+		if(p == nullptr) p = cmd;
+		char tmp[16];
+		strncpy(tmp, p, sizeof(tmp));
+		auto q = strrchr(tmp, '.');
+		if(q != nullptr) { *q = 0; }
+		std::cout << std::format("{} [options] [input-file]", tmp) << std::endl;
+		std::cout << std::endl;
+		std::cout << std::format("[options]:") << std::endl;
+		std::cout << std::format("    -1         SH-1 (defalut)") << std::endl;
+		std::cout << std::format("    -2         SH-2") << std::endl;
+		std::cout << std::format("    -dsp       SH-DSP") << std::endl;
+		std::cout << std::format("    --verbose  Verbose output") << std::endl;
+	}
+}
+
+int main(int argc, char** argv)
+{
+	const char* filename = nullptr;
+	cpu_type_ = SH::disasm::CPU_TYPE::SH_1;
+	bool err = true;
+	bool verbose = false;
+	for(int i = 1; i < argc; ++i) {
+		const char* p = argv[i];
+		if(*p == '-') {
+			std::string opt = p;
+			if(opt == "-1") cpu_type_ = SH::disasm::CPU_TYPE::SH_1;
+			else if(opt == "-2") cpu_type_ = SH::disasm::CPU_TYPE::SH_2;
+			else if(opt == "-dsp") cpu_type_ = SH::disasm::CPU_TYPE::SH_DSP;
+			else if(opt == "--verbose") verbose = true;
+			else {
+				err = true;
+			}
+		} else {
+			filename = argv[i];
+		}
+	}
+	if(argc <= 1 || err || filename == nullptr) {
+		help_(argv[0]);
+		return 0;
+	}
+
+	disasm_.initialize();
+
+	const uint8_t tmp[] = { 0xe5, 0xfc, 0x67, 0xa3, 0x95, 0x6b, 0x23, 0xa1, 0x00, 0x19 };
+	uint32_t size = 10;
+	const uint8_t* ptr = tmp;
+	while(size > 0) {
+		std::string out;
+		auto s = disasm_.analize(ptr, 2, out);
+		if(s == 0) break;
+		ptr += s;
+		size -= s;
+		std::cout << out << std::endl;
+	}
+
+}
