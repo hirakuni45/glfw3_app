@@ -36,6 +36,8 @@ LIB_DIR_USR	=
 CFLAGS		=
 PFLAGS		=
 
+RUN_PARA	=	-2 TMOTION.SH2
+
 -include $(VPATH)/makefile
 
 -include $(DEPENDS)

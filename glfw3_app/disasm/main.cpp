@@ -16,7 +16,6 @@ namespace {
 	static constexpr int version_d_ = 14;
 
 	SH::disasm disasm_;
-	SH::disasm::CPU_TYPE cpu_type_;
 
 	void help_(const char* cmd) noexcept
 	{
@@ -24,7 +23,7 @@ namespace {
 		std::cout << std::format("Copyright (C) 2026 Hiramatsu Kunihito (hira@rvf-rc45.net)") << std::endl;
 		std::cout << std::format("usage:") << std::endl;
 		auto p = strrchr(cmd, '\\');
-		if(p == nullptr) p = cmd;
+		if(p == nullptr) p = cmd; else ++p;
 		char tmp[16];
 		strncpy(tmp, p, sizeof(tmp));
 		auto q = strrchr(tmp, '.');
@@ -42,16 +41,16 @@ namespace {
 int main(int argc, char** argv)
 {
 	const char* filename = nullptr;
-	cpu_type_ = SH::disasm::CPU_TYPE::SH_1;
-	bool err = true;
+	auto cpu_type = SH::disasm::CPU_TYPE::SH_1;
+	bool err = false;
 	bool verbose = false;
 	for(int i = 1; i < argc; ++i) {
 		const char* p = argv[i];
 		if(*p == '-') {
 			std::string opt = p;
-			if(opt == "-1") cpu_type_ = SH::disasm::CPU_TYPE::SH_1;
-			else if(opt == "-2") cpu_type_ = SH::disasm::CPU_TYPE::SH_2;
-			else if(opt == "-dsp") cpu_type_ = SH::disasm::CPU_TYPE::SH_DSP;
+			if(opt == "-1") cpu_type = SH::disasm::CPU_TYPE::SH_1;
+			else if(opt == "-2") cpu_type = SH::disasm::CPU_TYPE::SH_2;
+			else if(opt == "-dsp") cpu_type = SH::disasm::CPU_TYPE::SH_DSP;
 			else if(opt == "--verbose") verbose = true;
 			else {
 				err = true;
@@ -65,6 +64,20 @@ int main(int argc, char** argv)
 		return 0;
 	}
 
+	if(verbose) {
+		switch(cpu_type) {
+		case SH::disasm::CPU_TYPE::SH_2:
+			std::cout << "DisAssemble: SH-2" << std::endl;
+			break;
+		case SH::disasm::CPU_TYPE::SH_DSP:
+			std::cout << "DisAssemble: SH-DSP" << std::endl;
+			break;
+		default:
+			std::cout << "DisAssemble: SH-1" << std::endl;
+			break;
+		}
+	}
+
 	disasm_.initialize();
 
 	const uint8_t tmp[] = { 0xe5, 0xfc, 0x67, 0xa3, 0x95, 0x6b, 0x23, 0xa1, 0x00, 0x19 };
@@ -72,7 +85,7 @@ int main(int argc, char** argv)
 	const uint8_t* ptr = tmp;
 	while(size > 0) {
 		std::string out;
-		auto s = disasm_.analize(ptr, 2, out);
+		auto s = disasm_.analize(cpu_type, ptr, 2, out);
 		if(s == 0) break;
 		ptr += s;
 		size -= s;
