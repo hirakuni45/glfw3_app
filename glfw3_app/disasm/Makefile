@@ -17,7 +17,7 @@ VPATH		=	../common
 CSOURCES	=
 
 PSOURCES	=	main.cpp \
-				$(VPATH)/core/device.cpp
+				core/device.cpp
 
 # C++ version
 CPP_VER		=	-std=c++20
