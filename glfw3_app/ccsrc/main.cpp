@@ -1,11 +1,12 @@
 //=====================================================================//
 /*!	@file
 	@breif	バイナリーファイルを読み込んで、C 用データ羅列を作成
-			Copyright (C) 2007, Hiramatsu Kunihito
+			Copyright (C) 2007,2026 Hiramatsu Kunihito
 	@author	平松邦仁( hira@rvf-rc45.net )
 */
 //=====================================================================//
 #if 0
+
 #include <iostream>
 #include <functional>
 

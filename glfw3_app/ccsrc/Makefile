@@ -20,7 +20,7 @@ CSOURCES	=
 PSOURCES	=	main.cpp
 
 # C++ version
-CPP_VER		=	-std=c++17
+CPP_VER		=	-std=c++20
 
 # C++ include path for application
 PINC_APP	=	. ../common
