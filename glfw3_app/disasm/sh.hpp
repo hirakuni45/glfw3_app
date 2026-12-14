@@ -15,6 +15,7 @@
 #include <vector>
 #include <format>
 #include <unordered_map>
+#include <set>
 
 namespace SH {
 
@@ -64,10 +65,30 @@ nullptr
 	class disasm {
 	public:
 
+		//-----------------------------------------------------------------//
+		/*!
+			@brief  CPU 種別
+		*/
+		//-----------------------------------------------------------------//
 		enum class CPU_TYPE {
 			SH_1,
 			SH_2,
 			SH_DSP
+		};
+
+		//-----------------------------------------------------------------//
+		/*!
+			@brief  出力ルールクラス
+		*/
+		//-----------------------------------------------------------------//
+		struct OUT_RULE {
+			std::string	filename;
+			int			tab_num;
+			bool		tab_space;
+
+			OUT_RULE() noexcept :
+				filename(), tab_num(4), tab_space(false)
+				{ }
 		};
 
 	private:
@@ -98,6 +119,7 @@ nullptr
 			Simm_R0,		/// #imm,R0
 			IRmP_IRnP,		/// @Rm+,@Rn+
 			Simm_IR0_GBR,	/// #imm,@(R0,GBR)
+			Rm,				/// Rm
 			IRn,			/// @Rn
 			label,			/// label
 			IRm,			/// @Rm
@@ -185,6 +207,7 @@ nullptr
 			bool			SH_2;	// SH-2
 			bool			SH_DSP;	// SH-DSP
 			ADRS_MODE		adrs_mode;
+			uint32_t		access_size;
 
 			dis_table() : opr(), adr(),
 				code(), code_mask(0), code_bits(0),
@@ -195,7 +218,7 @@ nullptr
 				cycle(0),
 				tbit(Tbit::none),
 				SH_1(false), SH_2(false), SH_DSP(false),
-				adrs_mode(ADRS_MODE::NONE)
+				adrs_mode(ADRS_MODE::NONE), access_size(0)
 				{ }
 		};
 		typedef std::vector<dis_table> DIS_TABLES;
@@ -204,6 +227,12 @@ nullptr
 		typedef std::unordered_map<uint16_t, uint32_t> CODE_MAP;
 		typedef std::unordered_map<uint16_t, CODE_MAP> MASK_MAP;
 		MASK_MAP	mask_map_;
+
+		typedef std::set<uint32_t> ADRS_SET;
+		ADRS_SET	adrs_set_;
+
+		OUT_RULE	out_rule_;
+
 
 		int decimal_(const char* str) noexcept
 		{
@@ -262,7 +291,8 @@ nullptr
 		{
 			ADRS_MODE am = ADRS_MODE::NONE;
 
-			if(adrs == "#imm,Rn") am = ADRS_MODE::Simm_Rn;
+			if(adrs.empty()) ;
+			else if(adrs == "#imm,Rn") am = ADRS_MODE::Simm_Rn;
 			else if(adrs == "@(disp,PC),Rn") am = ADRS_MODE::Idisp_PC_Rn;
 			else if(adrs == "Rm,Rn") am = ADRS_MODE::Rm_Rn;
 			else if(adrs == "Rm,@Rn") am = ADRS_MODE::Rm_IRn;
@@ -282,6 +312,7 @@ nullptr
 			else if(adrs == "#imm,R0") am = ADRS_MODE::Simm_R0;
 			else if(adrs == "@Rm+,@Rn+") am = ADRS_MODE::IRmP_IRnP;
 			else if(adrs == "#imm,@(R0,GBR)") am = ADRS_MODE::Simm_IR0_GBR;
+			else if(adrs == "Rm") am = ADRS_MODE::Rm;
 			else if(adrs == "@Rn") am = ADRS_MODE::IRn;
 			else if(adrs == "label") am = ADRS_MODE::label;
 			else if(adrs == "@Rm") am = ADRS_MODE::IRm;
@@ -347,7 +378,26 @@ nullptr
 			else if(adrs == "X1,@-Rn") am = ADRS_MODE::X1_IMRn;
 			else if(adrs == "Y0,@-Rn") am = ADRS_MODE::Y0_IMRn;
 			else if(adrs == "Y1,@-Rn") am = ADRS_MODE::Y1_IMRn;
+			else {
+				std::cerr << std::format("Not decode addressing: '{}'", adrs) << std::endl;
+			}
 			return am;
+		}
+
+		uint32_t access_size_(const std::string& str) noexcept
+		{
+			if(str == "MOVA") {
+				return 4;
+			} else if(str == "LDRS") {
+				return 2;
+			} else if(str == "LDRE") {
+				return 2;
+			} else if(str == "MOV.W") {
+				return 2;
+			} else if(str == "MOV.L") {
+				return 4;
+			}
+			return 1;
 		}
 
 		void build_table_(const char** top) noexcept
@@ -386,6 +436,7 @@ nullptr
 					if(*p == 'x' || *p == '1') t.SH_DSP = true;
 					else t.SH_DSP = false;
 					t.adrs_mode = scan_addressing_(t.adr);
+					t.access_size = access_size_(t.opr);
 					dis_tables_.push_back(t);
 					break;
 				default:
@@ -422,6 +473,19 @@ nullptr
 			return v;
 		}
 
+		uint32_t big32_(const uint8_t* ptr) noexcept
+		{
+			uint32_t v = 0;
+			v = *ptr++;
+			v <<= 8;
+			v |= *ptr++;
+			v <<= 8;
+			v |= *ptr++;
+			v <<= 8;
+			v |= *ptr;
+			return v;
+		}
+
 		enum class adrs_mode {
 			none,
 			imm,
@@ -431,7 +495,31 @@ nullptr
 			err,
 		};
 
-		void addressing_(const dis_table& t, uint16_t code, std::string& out) noexcept
+		int count_str_size_(const std::string& str) const noexcept
+		{
+			const char* p = str.c_str();
+			char ch;
+			int i = 0;
+			while((ch = *p++) != 0) {
+				if(ch == '\t') {
+					i |= out_rule_.tab_num - 1;
+					++i;
+				} else {
+					++i;
+				}
+			}
+			return i;
+		}
+
+		void build_space_(std::string& spc, int len) const noexcept
+		{
+			while(count_str_size_(spc) < len) {
+				if(out_rule_.tab_space) spc += ' ';
+				else spc += '\t';
+			}
+		}
+
+		void addressing_(uint32_t pc, const dis_table& t, uint16_t code, std::string& out) noexcept
 		{
 			switch(t.adrs_mode) {
 			case ADRS_MODE::NONE:			/// 無し
@@ -445,9 +533,14 @@ nullptr
 				break;
 			case ADRS_MODE::Idisp_PC_Rn:	/// @(disp,PC),Rn
 				{
-					int8_t d = ((code & t.d_mask) >> t.d_ris);
+					int16_t d = ((code & t.d_mask) >> t.d_ris);
+					if((d & 0x80) != 0) d |= 0xff00;
+					d *= t.access_size;
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("@({},PC),R{:X}", d, rn);
+					uint32_t a = pc + 2 + d;
+					out += std::format("L{:08X},R{:X}", a, rn);
+					out += std::format("  // @({},PC),R{:X}", d, rn);
+					adrs_set_.insert(a);
 				}
 				break;
 			case ADRS_MODE::Rm_Rn:			/// Rm,Rn
@@ -487,9 +580,11 @@ nullptr
 				break;
 			case ADRS_MODE::R0_Idisp_Rn:	/// R0,@(disp,Rn)
 				{
-					int8_t d = ((code & t.d_mask) >> t.d_ris);
+					int16_t d = ((code & t.d_mask) >> t.d_ris);
+					if((d & 0x80) != 0) d |= 0xff00;
+///					d *= t.access_size;
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("R0,@({},{:X})", d, rn);
+					out += std::format("R0,@({},R{:X})", d, rn);
 				}
 				break;
 			case ADRS_MODE::Rm_Idisp_Rn:	/// Rm,@(disp,Rn)
@@ -497,14 +592,14 @@ nullptr
 					int8_t d = ((code & t.d_mask) >> t.d_ris);
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},@({},{:X})", rm, d, rn);
+					out += std::format("R{:X},@({},R{:X})", rm, d, rn);
 				}
 				break;
 			case ADRS_MODE::Idisp_Rm_R0:	/// @(disp,Rm),R0
 				{
 					int8_t d = ((code & t.d_mask) >> t.d_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@({},{:X}),R0", d, rm);
+					out += std::format("@({},R{:X}),R0", d, rm);
 				}
 				break;
 			case ADRS_MODE::Idisp_Rm_Rn:	/// @(disp,Rm),Rn
@@ -512,7 +607,7 @@ nullptr
 					int8_t d = ((code & t.d_mask) >> t.d_ris);
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@({},{:X}),R{:X}", rm, d, rn);
+					out += std::format("@({},R{:X}),R{:X}", rm, d, rn);
 				}
 				break;
 			case ADRS_MODE::Rm_IR0_Rn:		/// Rm,@(R0,Rn)
@@ -572,6 +667,12 @@ nullptr
 					out += std::format("#{},@(R0,GBR)", i);
 				}
 				break;
+			case ADRS_MODE::Rm:			/// Rm
+				{
+					int rm = ((code & t.m_mask) >> t.m_ris);
+					out += std::format("R{:X}", rm);
+				}
+				break;
 			case ADRS_MODE::IRn:			/// @Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
@@ -581,7 +682,14 @@ nullptr
 			case ADRS_MODE::label:			/// label
 				{
 					int16_t d = ((code & t.d_mask) >> t.d_ris);
-					out += std::format("{}", d);
+					if(t.d_mask == 0xff && (d & 0x80) != 0) {
+						d |= 0xff00;
+					} else if(t.d_mask == 0xfff) {
+						if((d & 0x800) != 0) d |= 0xf000;
+					}
+					auto a = static_cast<uint32_t>(static_cast<int32_t>(pc) + 2 + d * 2);
+					out += std::format("L{:08X}", a);
+					adrs_set_.insert(a);
 				}
 				break;
 			case ADRS_MODE::IRm:			/// @Rm
@@ -968,7 +1076,7 @@ nullptr
 			}
 		}
 
-		int pass0_(CPU_TYPE typ, uint16_t code, std::string& out) noexcept
+		bool pass0_(CPU_TYPE typ, uint32_t pc, uint16_t code, std::string& out) noexcept
 		{
 			for(const auto& t : mask_map_) {
 				auto bits = code & t.first;
@@ -976,15 +1084,28 @@ nullptr
 				auto it = map.find(bits);
 				if(it != map.end()) {
 					const auto& t = dis_tables_[it->second];
+					if(typ == CPU_TYPE::SH_1 && !t.SH_1) continue;
+					else if(typ == CPU_TYPE::SH_2 && !t.SH_2) continue;
+					else if(typ == CPU_TYPE::SH_DSP && !t.SH_DSP) continue;
+
 					if((code & t.code_mask) != t.code_bits) continue;
+
 					out = std::format("{}", t.opr);
-					out += ' ';
-					addressing_(t, code, out);
-					return 2;
+
+					std::string adr;
+					addressing_(pc, t, code, adr);
+
+					if(!adr.empty()) {
+						build_space_(out, 8);
+						out += adr;
+					}
+					return true;
 				}
 			}
-			out += std::format("DW 0x{:04X}", code);
-			return 0;
+			out = "DC.W";
+			build_space_(out, 8);
+			out += std::format("0x{:04X}", code);
+			return false;
 		}
 
 	public:
@@ -993,7 +1114,7 @@ nullptr
 			@brief  コンストラクター
 		*/
 		//-----------------------------------------------------------------//
-		disasm() noexcept { }
+		disasm() noexcept : out_rule_() { }
 
 
 		//-----------------------------------------------------------------//
@@ -1023,6 +1144,10 @@ nullptr
 				mask_map_.emplace(t.code_mask, map);
 			}
 
+//			for(const auto& t : mask_map_) {
+//				std::cout << std::format("Mask: {:04X}", t.first) << std::endl;
+//			}
+
 			// マスクパターンにマッチするコードマップを作成
 			for(size_t i = 0; i < dis_tables_.size(); ++i) {
 				auto& t = dis_tables_[i];
@@ -1037,25 +1162,58 @@ nullptr
 
 		//-----------------------------------------------------------------//
 		/*!
+			@brief  出力ルール設定
+			@param[in]	val		出力ルール
+		*/
+		//-----------------------------------------------------------------//
+		void set_out_rule(const OUT_RULE& val) noexcept
+		{
+			out_rule_ = val;
+		}
+
+
+		//-----------------------------------------------------------------//
+		/*!
 			@brief  逆アセンブル
 			@param[in]	typ		CPU タイプ
 			@param[in]	src		ソース・ポインター
 			@param[in]	max		最大サイズ（バイト数）
-			@param[out]	out;	出力文字コンテナ
-			@return	解析バイト数
 		*/
 		//-----------------------------------------------------------------//
-		int analize(CPU_TYPE typ, const void* src, uint32_t max, std::string& out) noexcept
+		void analize(CPU_TYPE typ, const void* src, uint32_t max) noexcept
 		{
+			static constexpr const char* tt[] = { "1", "2", "DSP" };
+			std::cout << std::format("//") << std::endl;
+			std::cout << std::format("// SH-{} DisAssembler", tt[static_cast<int>(typ)]) << std::endl;
+			std::cout << std::format("// File name: '{}' ({} bytes)", out_rule_.filename, max) << std::endl;
+			std::cout << std::format("//") << std::endl;
+
 			auto ptr = static_cast<const uint8_t*>(src);
-			if(max >= 2) {
+			uint32_t org = 0;
+			uint32_t pc = org;
+			while(pc < max) {
+				std::string out;
 				auto code = big16_(ptr);
-				auto n = pass0_(typ, code, out);
-				if(max >= n) {
-					return n;
-				}
+				pass0_(typ, pc, code, out);
+				pc += 2;
+				ptr += 2;
 			}
-			return 0;
+			ptr = static_cast<const uint8_t*>(src);
+			pc = org;
+			while(pc < max) {
+				std::string out;
+				auto code = big16_(ptr);
+				pass0_(typ, pc, code, out);
+				auto it = adrs_set_.find(pc);
+				if(it != adrs_set_.end()) {
+					std::cout << std::format("L{:08X}:", *it) << std::endl;
+				}
+				std::string spc;
+				build_space_(spc, 8);
+				std::cout << spc << out << std::endl;
+				pc += 2;
+				ptr += 2;
+			}
 		}
 	};
 }

@@ -16,7 +16,8 @@ VPATH		=	../common
 
 CSOURCES	=
 
-PSOURCES	=	main.cpp
+PSOURCES	=	main.cpp \
+				$(VPATH)/core/device.cpp
 
 # C++ version
 CPP_VER		=	-std=c++20
@@ -36,7 +37,7 @@ LIB_DIR_USR	=
 CFLAGS		=
 PFLAGS		=
 
-RUN_PARA	=	-2 TMOTION.SH2
+RUN_PARA	=	-2 TMOTION.SH2 > list.txt
 
 -include $(VPATH)/makefile
 

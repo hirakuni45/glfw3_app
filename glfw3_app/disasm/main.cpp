@@ -8,6 +8,7 @@
 */
 //=========================================================================//
 #include "sh.hpp"
+#include "utils/file_io.hpp"
 
 namespace {
 
@@ -34,7 +35,11 @@ namespace {
 		std::cout << std::format("    -1         SH-1 (defalut)") << std::endl;
 		std::cout << std::format("    -2         SH-2") << std::endl;
 		std::cout << std::format("    -dsp       SH-DSP") << std::endl;
+		std::cout << std::format("    -t4        TAB space 4 (default)") << std::endl;
+		std::cout << std::format("    -t8        TAB space 8") << std::endl;
+		std::cout << std::format("    -ts        Convert TAB codes to space codes") << std::endl;
 		std::cout << std::format("    --verbose  Verbose output") << std::endl;
+		std::cout << std::endl;
 	}
 }
 
@@ -43,6 +48,7 @@ int main(int argc, char** argv)
 	const char* filename = nullptr;
 	auto cpu_type = SH::disasm::CPU_TYPE::SH_1;
 	bool err = false;
+	SH::disasm::OUT_RULE out_rule;
 	bool verbose = false;
 	for(int i = 1; i < argc; ++i) {
 		const char* p = argv[i];
@@ -51,6 +57,9 @@ int main(int argc, char** argv)
 			if(opt == "-1") cpu_type = SH::disasm::CPU_TYPE::SH_1;
 			else if(opt == "-2") cpu_type = SH::disasm::CPU_TYPE::SH_2;
 			else if(opt == "-dsp") cpu_type = SH::disasm::CPU_TYPE::SH_DSP;
+			else if(opt == "-t4") out_rule.tab_num = 4;
+			else if(opt == "-t8") out_rule.tab_num = 8;
+			else if(opt == "-ts") out_rule.tab_space = true;
 			else if(opt == "--verbose") verbose = true;
 			else {
 				err = true;
@@ -76,20 +85,37 @@ int main(int argc, char** argv)
 			std::cout << "DisAssemble: SH-1" << std::endl;
 			break;
 		}
+
+		std::cout << std::format("Input file name: '{}'", filename) << std::endl;
+
+		std::cout << std::format("TAB num: {}", out_rule.tab_num) << std::endl;
+		std::cout << std::format("Convert TAB codes to space codes: {}", out_rule.tab_space) << std::endl;
 	}
 
 	disasm_.initialize();
 
-	const uint8_t tmp[] = { 0xe5, 0xfc, 0x67, 0xa3, 0x95, 0x6b, 0x23, 0xa1, 0x00, 0x19 };
-	uint32_t size = 10;
-	const uint8_t* ptr = tmp;
-	while(size > 0) {
-		std::string out;
-		auto s = disasm_.analize(cpu_type, ptr, 2, out);
-		if(s == 0) break;
-		ptr += s;
-		size -= s;
-		std::cout << out << std::endl;
+	out_rule.filename = filename;
+	disasm_.set_out_rule(out_rule);
+
+	utils::file_io in;
+	if(!in.open(filename, "rb")) {
+		std::cerr << std::format("Can't open input file: '{}'", filename) << std::endl;
+		return -1;
 	}
 
+	std::vector<uint8_t> bin;
+	bin.resize(in.get_file_size());
+	auto rs = in.read(&bin[0], bin.size());
+	if(rs != bin.size()) {
+		std::cerr << std::format("file read error: {}, {} -> {}", filename, bin.size(), rs);
+		return -1;
+	}
+	in.close();
+
+	if(verbose) {
+		std::cout << std::format("Input file size: {}", rs) << std::endl;
+	}
+
+	const uint8_t* ptr = &bin[0];
+	disasm_.analize(cpu_type, ptr, rs);
 }
