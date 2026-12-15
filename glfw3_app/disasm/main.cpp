@@ -8,15 +8,17 @@
 */
 //=========================================================================//
 #include "sh.hpp"
-#include "utils/file_io.hpp"
+#include "file_io.hpp"
+#include "input.hpp"
 
 namespace {
 
 	static constexpr int version_y_ = 2026;
 	static constexpr int version_m_ = 12;
-	static constexpr int version_d_ = 14;
+	static constexpr int version_d_ = 15;
 
 	SH::disasm disasm_;
+	SH::disasm::OUT_RULE out_rule_;
 
 	void help_(const char* cmd) noexcept
 	{
@@ -32,14 +34,43 @@ namespace {
 		std::cout << std::format("{} [options] [input-file]", tmp) << std::endl;
 		std::cout << std::endl;
 		std::cout << std::format("[options]:") << std::endl;
-		std::cout << std::format("    -1         SH-1 (defalut)") << std::endl;
-		std::cout << std::format("    -2         SH-2") << std::endl;
-		std::cout << std::format("    -dsp       SH-DSP") << std::endl;
-		std::cout << std::format("    -t4        TAB space 4 (default)") << std::endl;
-		std::cout << std::format("    -t8        TAB space 8") << std::endl;
-		std::cout << std::format("    -ts        Convert TAB codes to space codes") << std::endl;
-		std::cout << std::format("    --verbose  Verbose output") << std::endl;
+		std::cout << std::format("    -1                       SH-1 (defalut)") << std::endl;
+		std::cout << std::format("    -2                       SH-2") << std::endl;
+		std::cout << std::format("    -dsp                     SH-DSP") << std::endl;
+		std::cout << std::format("    -t4                      TAB space 4 (default)") << std::endl;
+		std::cout << std::format("    -t8                      TAB space 8") << std::endl;
+		std::cout << std::format("    -ts                      Convert TAB codes to space codes") << std::endl;
+		std::cout << std::format("    -org address             Start address") << std::endl;
+		std::cout << std::format("    -area (BWLA):org[,end]   Area zone (Byte/Word/Long/Ascii)") << std::endl;
+		std::cout << std::format("    --verbose                Verbose output") << std::endl;
 		std::cout << std::endl;
+	}
+
+	bool add_area_(const char* str) noexcept
+	{
+		SH::disasm::AREA area;
+		if(str[0] == 'B') area.type = SH::disasm::AREA_TYPE::BYTE;
+		else if(str[0] == 'W') area.type = SH::disasm::AREA_TYPE::WORD;
+		else if(str[0] == 'L') area.type = SH::disasm::AREA_TYPE::LONG;
+		else if(str[0] == 'A') area.type = SH::disasm::AREA_TYPE::ASCII;
+		else return false;
+
+		if(str[1] != ':') return false;
+
+		uint32_t org = 0;
+		uint32_t end = 0;
+		auto n = (utils::input("%x,%x", &str[2]) % org % end).num();
+		if(n == 0) return false;
+		else if(n == 1) {
+			end = org;
+		}
+		if(org > end) {
+			std::cerr << std::format("Illegual area address: org:{:08X} > end:{:08X}", org, end) << std::endl;
+		}
+		area.org = org;
+		area.end = end;
+		out_rule_.areas.push_back(area);
+		return true;
 	}
 }
 
@@ -48,8 +79,11 @@ int main(int argc, char** argv)
 	const char* filename = nullptr;
 	auto cpu_type = SH::disasm::CPU_TYPE::SH_1;
 	bool err = false;
-	SH::disasm::OUT_RULE out_rule;
 	bool verbose = false;
+	const char* org_address = nullptr;
+	bool org = false;
+	bool area = false;
+	SH::disasm::AREA area_pads;
 	for(int i = 1; i < argc; ++i) {
 		const char* p = argv[i];
 		if(*p == '-') {
@@ -57,20 +91,37 @@ int main(int argc, char** argv)
 			if(opt == "-1") cpu_type = SH::disasm::CPU_TYPE::SH_1;
 			else if(opt == "-2") cpu_type = SH::disasm::CPU_TYPE::SH_2;
 			else if(opt == "-dsp") cpu_type = SH::disasm::CPU_TYPE::SH_DSP;
-			else if(opt == "-t4") out_rule.tab_num = 4;
-			else if(opt == "-t8") out_rule.tab_num = 8;
-			else if(opt == "-ts") out_rule.tab_space = true;
+			else if(opt == "-t4") out_rule_.tab_num = 4;
+			else if(opt == "-t8") out_rule_.tab_num = 8;
+			else if(opt == "-ts") out_rule_.tab_space = true;
+			else if(opt == "-org") org = true;
+			else if(opt == "-area") area = true;
 			else if(opt == "--verbose") verbose = true;
 			else {
 				err = true;
 			}
 		} else {
-			filename = argv[i];
+			if(org) {
+				org_address = argv[i];
+				org = false;
+			} else if(area) {
+				if(!add_area_(argv[i])) {
+					std::cerr << std::format("AREA zone convert error: ", argv[i]) << std::endl;
+					err = true;
+				}
+				area = false;
+			} else {
+				filename = argv[i];
+			}
 		}
 	}
-	if(argc <= 1 || err || filename == nullptr) {
-		help_(argv[0]);
-		return 0;
+
+	uint32_t org_value = 0;
+	if(org_address != nullptr) {
+		if(!(utils::input("%x", org_address) % org_value).status()) {
+			std::cerr << std::format("ORG address convert error.: '{}'", org_address);
+			err = true;
+		}
 	}
 
 	if(verbose) {
@@ -86,16 +137,33 @@ int main(int argc, char** argv)
 			break;
 		}
 
-		std::cout << std::format("Input file name: '{}'", filename) << std::endl;
+		if(filename != nullptr) {
+			std::cout << std::format("Input file name: '{}'", filename) << std::endl;
+		} else {
+			std::cout << std::format("Input file name: NULL") << std::endl;
+		}
 
-		std::cout << std::format("TAB num: {}", out_rule.tab_num) << std::endl;
-		std::cout << std::format("Convert TAB codes to space codes: {}", out_rule.tab_space) << std::endl;
+		std::cout << std::format("ORG address: 0x{:08X}", org_value) << std::endl;
+		for(const auto t : out_rule_.areas) {
+			static constexpr const char* types[] = { "Byte: ", "Word: ", "Long: ", "Ascii:" };
+			std::cout << std::format("AREA: {} 0x{:08X} - 0x{:08X}", types[static_cast<int>(t.type)], t.org, t.end) << std::endl; 
+		}
+		std::cout << std::format("TAB num: {}", out_rule_.tab_num) << std::endl;
+		std::cout << std::format("Convert TAB codes to space codes: {}", out_rule_.tab_space) << std::endl;
+		std::cout << std::endl;
+	}
+
+	if(argc <= 1 || err || filename == nullptr) {
+		help_(argv[0]);
+		return 0;
 	}
 
 	disasm_.initialize();
 
-	out_rule.filename = filename;
-	disasm_.set_out_rule(out_rule);
+	out_rule_.filename = filename;
+	out_rule_.org = org_value;
+
+	disasm_.set_out_rule(out_rule_);
 
 	utils::file_io in;
 	if(!in.open(filename, "rb")) {

@@ -1,31 +1,31 @@
 # -*- tab-width : 4 -*-
-#=========================================================================
+#=============================================================================
 #   @file
-#	@brief  SH-2 DisAssembler
+#	@brief  SH-1/SH-2/SH-DSP DisAssembler
 #	@author 平松邦仁 (hira@rvf-rc45.net)
 #	@copyright	Copyright (C) 2026 Kunihito Hiramatsu @n
 #				Released under the MIT license @n
 #				https://github.com/hirakuni45/glfw3_app/blob/master/LICENSE
-#=========================================================================
-TARGET		=	sh2dis
+#=============================================================================
+TARGET		=	shxdis
 
 # 'debug' or 'release'
 BUILD		=	release
 
-VPATH		=	../common
+VPATH		=
 
 CSOURCES	=
 
 PSOURCES	=	main.cpp \
-				core/device.cpp
+				file_io.cpp
 
 # C++ version
 CPP_VER		=	-std=c++20
 
 # C++ include path for application
-PINC_APP	=	. ../common
+PINC_APP	=	.
 # C include path for application
-CINC_APP	=	. ../common
+CINC_APP	=	.
 
 # User include path
 INC_USR		=
@@ -37,8 +37,8 @@ LIB_DIR_USR	=
 CFLAGS		=
 PFLAGS		=
 
-RUN_PARA	=	-2 TMOTION.SH2 > list.txt
+RUN_PARA	=	-2 -org 200000 -area W:200058,200133 TMOTION.SH2 > list.txt
 
--include $(VPATH)/makefile
+-include makefile.base
 
 -include $(DEPENDS)
