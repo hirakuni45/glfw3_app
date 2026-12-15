@@ -19,6 +19,9 @@
 
 namespace SH {
 
+// SH-1/SH-2/SH-DSP ソフトウェアーマニュアル、５．命令セット表から抜粋
+// して、変換したもの・・・
+//
 // 命令（オペランド）
 // 命令（アドレッシング）
 // 動作概略
@@ -71,10 +74,38 @@ nullptr
 		*/
 		//-----------------------------------------------------------------//
 		enum class CPU_TYPE {
-			SH_1,
-			SH_2,
-			SH_DSP
+			SH_1,	/// SH-1
+			SH_2,	/// SH-2
+			SH_DSP	/// SH-DSP
 		};
+
+
+		//-----------------------------------------------------------------//
+		/*!
+			@brief  領域種別
+		*/
+		//-----------------------------------------------------------------//
+		enum class AREA_TYPE {
+			BYTE,	/// byte area
+			WORD,	/// word(2 bytes) area
+			LONG,	/// long(4 bytes) area
+			ASCII,	/// ascii area
+		};
+
+
+		//-----------------------------------------------------------------//
+		/*!
+			@brief  領域クラス
+		*/
+		//-----------------------------------------------------------------//
+		struct AREA {
+			AREA_TYPE	type;
+			uint32_t	org;
+			uint32_t	end;
+			AREA() noexcept :
+				type(AREA_TYPE::BYTE), org(0), end(0) { }
+		};
+
 
 		//-----------------------------------------------------------------//
 		/*!
@@ -82,12 +113,23 @@ nullptr
 		*/
 		//-----------------------------------------------------------------//
 		struct OUT_RULE {
-			std::string	filename;
-			int			tab_num;
-			bool		tab_space;
+			std::string	filename;	/// ファイル名
+			int			tab_num;	/// TAB 数
+			bool		tab_space;	/// TAB 制御コードをスペースに変換
+			bool		code_dump;	/// コードの値をコメントとしてダンプする場合
+			int			opr_pos;	/// オペランド表示位置
+			int			adr_pos;	/// アドレッシング表示位置(オペランド表示位置から)
+			int			cmt_pos;	/// コメント表示位置（アドレッシング表示位置から）
+			uint32_t	org;		/// 開始アドレス
+			typedef std::vector<AREA> AREAS;
+			AREAS		areas;
 
 			OUT_RULE() noexcept :
-				filename(), tab_num(4), tab_space(false)
+				filename(), tab_num(4),
+				tab_space(false), code_dump(true),
+				opr_pos(8), adr_pos(8), cmt_pos(16),
+				org(0),
+				areas()
 				{ }
 		};
 
@@ -232,6 +274,10 @@ nullptr
 		ADRS_SET	adrs_set_;
 
 		OUT_RULE	out_rule_;
+
+		uint32_t		prog_ofs_;
+		const uint8_t*	prog_org_;
+		uint32_t		prog_max_;
 
 
 		int decimal_(const char* str) noexcept
@@ -519,8 +565,11 @@ nullptr
 			}
 		}
 
-		void addressing_(uint32_t pc, const dis_table& t, uint16_t code, std::string& out) noexcept
+		std::string addressing_(uint32_t pc, const dis_table& t, uint16_t code) noexcept
 		{
+			std::string out;
+			std::string cmt;
+
 			switch(t.adrs_mode) {
 			case ADRS_MODE::NONE:			/// 無し
 				break;
@@ -528,54 +577,70 @@ nullptr
 				{
 					int8_t i = ((code & t.i_mask) >> t.i_ris);
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("#{},R{:X}", i, rn);
+					out = std::format("#{},R{:X}", i, rn);
 				}
 				break;
 			case ADRS_MODE::Idisp_PC_Rn:	/// @(disp,PC),Rn
 				{
 					int16_t d = ((code & t.d_mask) >> t.d_ris);
-					if((d & 0x80) != 0) d |= 0xff00;
+					if(d & 0x80) d |= 0xff00;
 					d *= t.access_size;
-					int rn = ((code & t.n_mask) >> t.n_ris);
-					uint32_t a = pc + 2 + d;
-					out += std::format("L{:08X},R{:X}", a, rn);
-					out += std::format("  // @({},PC),R{:X}", d, rn);
+					uint32_t pc_align = 0xffff'fffe;
+					if(t.access_size == 4) pc_align &= 0xffff'fffc;
+					uint32_t a = ((pc + 2) & pc_align) + static_cast<uint32_t>(d);
 					adrs_set_.insert(a);
+					int rn = ((code & t.n_mask) >> t.n_ris);
+					out = std::format("L{:06X},R{:X}", a, rn);
+					cmt = std::format("@({},PC),R{:X}", d, rn);
+					uint32_t ofs = a - prog_ofs_;
+					if(ofs >= 0 && (ofs + t.access_size) <= prog_max_) {
+						if(t.access_size == 2) {
+							cmt += std::format(" 0x{:04X}", big16_(&prog_org_[ofs]));
+						} else if(t.access_size == 4) {
+							cmt += std::format(" 0x{:08X}", big32_(&prog_org_[ofs]));
+						}
+					} else {
+						if(t.access_size == 2) {
+							cmt += " 0x----";
+						} else if(t.access_size == 4) {
+							cmt += " 0x--------";
+						}
+					}
 				}
 				break;
 			case ADRS_MODE::Rm_Rn:			/// Rm,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},R{:X}", rm, rn);
+					out = std::format("R{:X},R{:X}", rm, rn);
 				}
 				break;
 			case ADRS_MODE::Rm_IRn:			/// Rm,@Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},@R{:X}", rm, rn);
+					out = std::format("R{:X},@R{:X}", rm, rn);
 				}
 				break;
 			case ADRS_MODE::IRm_Rn:			/// @Rm,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X},R{:X}", rm, rn);
+					out = std::format("@R{:X},R{:X}", rm, rn);
 				}
 				break;
 			case ADRS_MODE::Rm_IMRn:		/// Rm,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},@-R{:X}", rm, rn);
+					out = std::format("R{:X},@-R{:X}", rm, rn);
 				}
 				break;
 			case ADRS_MODE::IRmP_Rn:		/// @Rm+,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,R{:X}", rm, rn);
+					out = std::format("@R{:X}+,R{:X}", rm, rn);
 				}
 				break;
 			case ADRS_MODE::R0_Idisp_Rn:	/// R0,@(disp,Rn)
@@ -584,7 +649,7 @@ nullptr
 					if((d & 0x80) != 0) d |= 0xff00;
 ///					d *= t.access_size;
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("R0,@({},R{:X})", d, rn);
+					out = std::format("R0,@({},R{:X})", d, rn);
 				}
 				break;
 			case ADRS_MODE::Rm_Idisp_Rn:	/// Rm,@(disp,Rn)
@@ -592,14 +657,14 @@ nullptr
 					int8_t d = ((code & t.d_mask) >> t.d_ris);
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},@({},R{:X})", rm, d, rn);
+					out = std::format("R{:X},@({},R{:X})", rm, d, rn);
 				}
 				break;
 			case ADRS_MODE::Idisp_Rm_R0:	/// @(disp,Rm),R0
 				{
 					int8_t d = ((code & t.d_mask) >> t.d_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@({},R{:X}),R0", d, rm);
+					out = std::format("@({},R{:X}),R0", d, rm);
 				}
 				break;
 			case ADRS_MODE::Idisp_Rm_Rn:	/// @(disp,Rm),Rn
@@ -607,473 +672,490 @@ nullptr
 					int8_t d = ((code & t.d_mask) >> t.d_ris);
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@({},R{:X}),R{:X}", rm, d, rn);
+					out = std::format("@({},R{:X}),R{:X}", rm, d, rn);
 				}
 				break;
 			case ADRS_MODE::Rm_IR0_Rn:		/// Rm,@(R0,Rn)
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},@(R0,R{:X})", rm, rn);
+					out = std::format("R{:X},@(R0,R{:X})", rm, rn);
 				}
 				break;
 			case ADRS_MODE::IR0_Rm_Rn:		/// @(R0,Rm),Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@(R0,R{:X}),R{:X}", rm, rn);
+					out = std::format("@(R0,R{:X}),R{:X}", rm, rn);
 				}
 				break;
 			case ADRS_MODE::R0_Idisp_GBR:	/// R0,@(disp,GBR)
 				{
 					int8_t d = ((code & t.d_mask) >> t.d_ris);
-					out += std::format("R0,@({},GBR)", d);
+					out = std::format("R0,@({},GBR)", d);
 				}
 				break;
 			case ADRS_MODE::Idisp_GBR_R0:	/// @(disp,GBR),R0
 				{
 					int8_t d = ((code & t.d_mask) >> t.d_ris);
-					out += std::format("@({},GBR),R0", d);
+					out = std::format("@({},GBR),R0", d);
 				}
 				break;
 			case ADRS_MODE::Idisp_PC_R0:	/// @(disp,PC),R0
 				{
 					int8_t d = ((code & t.d_mask) >> t.d_ris);
-					out += std::format("@({},PC),R0", d);
+					out = std::format("@({},PC),R0", d);
 				}
 				break;
 			case ADRS_MODE::Rn:				/// Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("R{:X}", rn);
+					out = std::format("R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::Simm_R0:		/// #imm,R0
 				{
 					int8_t i = ((code & t.i_mask) >> t.i_ris);
-					out += std::format("#{},R0", i);
+					out = std::format("#{},R0", i);
 				}
 				break;
 			case ADRS_MODE::IRmP_IRnP:		/// @Rm+,@Rn+
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,@R{:X}+", rm, rn);
+					out = std::format("@R{:X}+,@R{:X}+", rm, rn);
 				}
 				break;
 			case ADRS_MODE::Simm_IR0_GBR:	/// #imm,@(R0,GBR)
 				{
 					int8_t i = ((code & t.i_mask) >> t.i_ris);
-					out += std::format("#{},@(R0,GBR)", i);
+					out = std::format("#{},@(R0,GBR)", i);
 				}
 				break;
 			case ADRS_MODE::Rm:			/// Rm
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X}", rm);
+					out = std::format("R{:X}", rm);
 				}
 				break;
 			case ADRS_MODE::IRn:			/// @Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("@R{:X}", rn);
+					out = std::format("@R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::label:			/// label
 				{
 					int16_t d = ((code & t.d_mask) >> t.d_ris);
-					if(t.d_mask == 0xff && (d & 0x80) != 0) {
-						d |= 0xff00;
+					if(t.d_mask == 0xff) {
+						if((d & 0x80) != 0) d |= 0xff00;
 					} else if(t.d_mask == 0xfff) {
 						if((d & 0x800) != 0) d |= 0xf000;
+					} else {
+						std::cerr << std::format("Illegual label mask: {:04X}", t.d_mask) << std::endl;
 					}
-					auto a = static_cast<uint32_t>(static_cast<int32_t>(pc) + 2 + d * 2);
-					out += std::format("L{:08X}", a);
+					d *= 2;
+					auto a = static_cast<uint32_t>(static_cast<int32_t>(pc) + 4 + static_cast<int32_t>(d));
+					out = std::format("L{:06X}", a);
 					adrs_set_.insert(a);
 				}
 				break;
 			case ADRS_MODE::IRm:			/// @Rm
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}", rm);
+					out = std::format("@R{:X}", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_SR:			/// Rm,SR
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},SR", rm);
+					out = std::format("R{:X},SR", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_GBR:			/// Rm,GBR
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},GBR", rm);
+					out = std::format("R{:X},GBR", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_VBR:			/// Rm,VBR
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},VBR", rm);
+					out = std::format("R{:X},VBR", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_MOD:			/// Rm,MOD
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},MOD", rm);
+					out = std::format("R{:X},MOD", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_RE:			/// Rm,RE
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},RE", rm);
+					out = std::format("R{:X},RE", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_RS:			/// Rm,RS
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},RS", rm);
+					out = std::format("R{:X},RS", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_SR:		/// @Rm+,SR
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,SR", rm);
+					out = std::format("@R{:X}+,SR", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_GBR:		/// @Rm+,GBR
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,GBR", rm);
+					out = std::format("@R{:X}+,GBR", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_VBR:		/// @Rm+,VBR
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,VBR", rm);
+					out = std::format("@R{:X}+,VBR", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_MOD:		/// @Rm+,MOD
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,MOD", rm);
+					out = std::format("@R{:X}+,MOD", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_RE:		/// @Rm+,RE
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,RE", rm);
+					out = std::format("@R{:X}+,RE", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_RS:		/// @Rm+,RS
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,RS", rm);
+					out = std::format("@R{:X}+,RS", rm);
 				}
 				break;
 			case ADRS_MODE::Idisp_PC:		/// @(disp,PC)
 				{
 					int8_t d = ((code & t.d_mask) >> t.d_ris);
-					out += std::format("@({},PC)", d);
+					out = std::format("@({},PC)", d);
 				}
 				break;
 			case ADRS_MODE::Rm_MACH:		/// Rm,MACH
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},MACH", rm);
+					out = std::format("R{:X},MACH", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_MACL:		/// Rm,MACL
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},MACL", rm);
+					out = std::format("R{:X},MACL", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_PR:			/// Rm,PR
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},PR", rm);
+					out = std::format("R{:X},PR", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_DSR:			/// Rm,DSR
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},DSR", rm);
+					out = std::format("R{:X},DSR", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_A0:			/// Rm,A0
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},A0", rm);
+					out = std::format("R{:X},A0", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_X0:			/// Rm,X0
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},X0", rm);
+					out = std::format("R{:X},X0", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_X1:			/// Rm,X1
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},X1", rm);
+					out = std::format("R{:X},X1", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_Y0:			/// Rm,Y0
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},Y0", rm);
+					out = std::format("R{:X},Y0", rm);
 				}
 				break;
 			case ADRS_MODE::Rm_Y1:			/// Rm,Y1
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("R{:X},Y1", rm);
+					out = std::format("R{:X},Y1", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_MACH:		/// @Rm+,MACH
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,MACH", rm);
+					out = std::format("@R{:X}+,MACH", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_MACL:		/// @Rm+,MACL
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,MACL", rm);
+					out = std::format("@R{:X}+,MACL", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_PR:		/// @Rm+,PR
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,PR", rm);
+					out = std::format("@R{:X}+,PR", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_DSR:		/// @Rm+,DSR
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,DSR", rm);
+					out = std::format("@R{:X}+,DSR", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_A0:		/// @Rm+,A0
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,A0", rm);
+					out = std::format("@R{:X}+,A0", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_X0:		/// @Rm+,X0
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,X0", rm);
+					out = std::format("@R{:X}+,X0", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_X1:		/// @Rm+,X1
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,X1", rm);
+					out = std::format("@R{:X}+,X1", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_Y0:		/// @Rm+,Y0
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,Y0", rm);
+					out = std::format("@R{:X}+,Y0", rm);
 				}
 				break;
 			case ADRS_MODE::IRmP_Y1:		/// @Rm+,Y1
 				{
 					int rm = ((code & t.m_mask) >> t.m_ris);
-					out += std::format("@R{:X}+,Y1", rm);
+					out = std::format("@R{:X}+,Y1", rm);
 				}
 				break;
 			case ADRS_MODE::Simm:			/// #imm
 				{
 					uint8_t i = ((code & t.i_mask) >> t.i_ris);
-					out += std::format("#{}", i);
+					out = std::format("#{}", i);
 				}
 				break;
 			case ADRS_MODE::SR_Rn:			/// SR,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("SR,R{:X}", rn);
+					out = std::format("SR,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::GBR_Rn:			/// GBR,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("GBR,R{:X}", rn);
+					out = std::format("GBR,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::VBR_Rn:			/// VBR,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("VBR,R{:X}", rn);
+					out = std::format("VBR,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::MOD_Rn:			/// MOD,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("MOD,R{:X}", rn);
+					out = std::format("MOD,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::RE_Rn:			/// RE,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("RE,R{:X}", rn);
+					out = std::format("RE,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::RS_Rn:			/// RS,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("RS,R{:X}", rn);
+					out = std::format("RS,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::SR_IMRn:		/// SR,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("SR,@-R{:X}", rn);
+					out = std::format("SR,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::GBR_IMRn:		/// GBR,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("GBR,@-R{:X}", rn);
+					out = std::format("GBR,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::VBR_IMRn:		/// VBR,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("VBR,@-R{:X}", rn);
+					out = std::format("VBR,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::NOD_IMRn:		/// MOD,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("MOD,@-R{:X}", rn);
+					out = std::format("MOD,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::RE_IMRn:		/// RE,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("RE,@-R{:X}", rn);
+					out = std::format("RE,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::RS_IMRn:		/// RS,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("RS,@-R{:X}", rn);
+					out = std::format("RS,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::MACH_Rn:		/// MACH,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("MACH,R{:X}", rn);
+					out = std::format("MACH,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::MACL_Rn:		/// MACL,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("MACL,R{:X}", rn);
+					out = std::format("MACL,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::PR_Rn:			/// PR,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("PR,R{:X}", rn);
+					out = std::format("PR,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::DSR_Rn:			/// DSR,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("DSR,R{:X}", rn);
+					out = std::format("DSR,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::A0_Rn:			/// A0,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("A0,R{:X}", rn);
+					out = std::format("A0,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::X0_Rn:			/// X0,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("X0,R{:X}", rn);
+					out = std::format("X0,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::X1_Rn:			/// X1,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("X1,R{:X}", rn);
+					out = std::format("X1,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::Y0_Rn:			/// Y0,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("Y0,R{:X}", rn);
+					out = std::format("Y0,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::Y1_Rn:			/// Y1,Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("Y1,R{:X}", rn);
+					out = std::format("Y1,R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::MACH_IMRn:		/// MACH,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("MACH,@-R{:X}", rn);
+					out = std::format("MACH,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::MACL_IMRn:		/// MACL,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("MACL,@-R{:X}", rn);
+					out = std::format("MACL,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::PR_IMRn:		/// PR,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("PR,@-R{:X}", rn);
+					out = std::format("PR,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::DSR_IMRn:		/// DSR,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("DSR,@-R{:X}", rn);
+					out = std::format("DSR,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::A0_IMRn:		/// A0,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("A0,@-R{:X}", rn);
+					out = std::format("A0,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::X0_IMRn:		/// X0,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("X0,@-R{:X}", rn);
+					out = std::format("X0,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::X1_IMRn:		/// X1,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("X1,@-R{:X}", rn);
+					out = std::format("X1,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::Y0_IMRn:		/// Y0,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("Y0,@-R{:X}", rn);
+					out = std::format("Y0,@-R{:X}", rn);
 				}
 				break;
 			case ADRS_MODE::Y1_IMRn:		/// Y1,@-Rn
 				{
 					int rn = ((code & t.n_mask) >> t.n_ris);
-					out += std::format("Y1,@-R{:X}", rn);
+					out = std::format("Y1,@-R{:X}", rn);
 				}
 				break;
 			default:
 				std::cerr << "Illegual addressing mode." << std::endl;
 				break;
 			}
+			if(out_rule_.code_dump) {
+				build_space_(out, out_rule_.cmt_pos);
+				out += std::format("// {:06X}: 0x{:04X}", pc, code);
+				if(!cmt.empty()) {
+					out += "  ";
+					out += cmt;
+				}
+			} else {
+				build_space_(out, out_rule_.cmt_pos);
+				out += "// ";
+				out += cmt;
+			}
+			
+			return out;
 		}
 
 		bool pass0_(CPU_TYPE typ, uint32_t pc, uint16_t code, std::string& out) noexcept
@@ -1092,18 +1174,16 @@ nullptr
 
 					out = std::format("{}", t.opr);
 
-					std::string adr;
-					addressing_(pc, t, code, adr);
-
+					std::string adr = addressing_(pc, t, code);
 					if(!adr.empty()) {
-						build_space_(out, 8);
+						build_space_(out, out_rule_.adr_pos);
 						out += adr;
 					}
 					return true;
 				}
 			}
 			out = "DC.W";
-			build_space_(out, 8);
+			build_space_(out, out_rule_.adr_pos);
 			out += std::format("0x{:04X}", code);
 			return false;
 		}
@@ -1114,7 +1194,7 @@ nullptr
 			@brief  コンストラクター
 		*/
 		//-----------------------------------------------------------------//
-		disasm() noexcept : out_rule_() { }
+		disasm() noexcept : out_rule_(), prog_ofs_(0), prog_org_(nullptr), prog_max_(0) { }
 
 
 		//-----------------------------------------------------------------//
@@ -1183,15 +1263,28 @@ nullptr
 		void analize(CPU_TYPE typ, const void* src, uint32_t max) noexcept
 		{
 			static constexpr const char* tt[] = { "1", "2", "DSP" };
+			std::cout << std::format("//-*- tab-width : {} -*-", out_rule_.tab_num) << std::endl;
 			std::cout << std::format("//") << std::endl;
 			std::cout << std::format("// SH-{} DisAssembler", tt[static_cast<int>(typ)]) << std::endl;
 			std::cout << std::format("// File name: '{}' ({} bytes)", out_rule_.filename, max) << std::endl;
 			std::cout << std::format("//") << std::endl;
+			{
+				std::string tmp;
+				build_space_(tmp, out_rule_.opr_pos);
+				std::cout << tmp;
+				tmp = ".ORG";
+				build_space_(tmp, out_rule_.adr_pos);
+				tmp += std::format("0x{:06X}", out_rule_.org);
+				std::cout << tmp << std::endl;
+			}
 
 			auto ptr = static_cast<const uint8_t*>(src);
-			uint32_t org = 0;
-			uint32_t pc = org;
-			while(pc < max) {
+			prog_ofs_ = out_rule_.org;
+			prog_org_ = ptr;
+			prog_max_ = max;
+
+			uint32_t pc = out_rule_.org;
+			while(pc < (out_rule_.org + max)) {
 				std::string out;
 				auto code = big16_(ptr);
 				pass0_(typ, pc, code, out);
@@ -1199,17 +1292,17 @@ nullptr
 				ptr += 2;
 			}
 			ptr = static_cast<const uint8_t*>(src);
-			pc = org;
-			while(pc < max) {
+			pc = out_rule_.org;
+			while(pc < (out_rule_.org + max)) {
 				std::string out;
 				auto code = big16_(ptr);
 				pass0_(typ, pc, code, out);
 				auto it = adrs_set_.find(pc);
 				if(it != adrs_set_.end()) {
-					std::cout << std::format("L{:08X}:", *it) << std::endl;
+					std::cout << std::format("L{:06X}:", *it) << std::endl;
 				}
 				std::string spc;
-				build_space_(spc, 8);
+				build_space_(spc, out_rule_.opr_pos);
 				std::cout << spc << out << std::endl;
 				pc += 2;
 				ptr += 2;
