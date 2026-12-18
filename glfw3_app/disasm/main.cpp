@@ -3,7 +3,9 @@
 	@brief  SH-1/2/DSP DisAssembler @n
 			2026/12/14: 最初のバージョン @n
 			2026/12/15: 基本的機能を実装 @n
-			2026/12/16: disp+PC の不具合を修正、機能の見直し
+			2026/12/16: disp+PC の不具合を修正、機能の見直し @n
+			2026/12/17: エリア機能の実装 @n
+			2026/12/18: 細かい部分を色々修正
 	@author 平松邦仁 (hira@rvf-rc45.net)
 	@copyright	Copyright (C) 2026 Kunihito Hiramatsu @n
 				Released under the MIT license @n
@@ -51,12 +53,13 @@ namespace {
 
 	bool add_area_(const char* str) noexcept
 	{
+		uint32_t size = 1;
 		SH::disasm::AREA area;
 		if(str[0] == 'B') area.type = SH::disasm::AREA_TYPE::BYTE;
-		else if(str[0] == 'W') area.type = SH::disasm::AREA_TYPE::WORD;
-		else if(str[0] == 'L') area.type = SH::disasm::AREA_TYPE::LONG;
+		else if(str[0] == 'W') { area.type = SH::disasm::AREA_TYPE::WORD; size = 2; }
+		else if(str[0] == 'L') { area.type = SH::disasm::AREA_TYPE::LONG; size = 4; }
 		else if(str[0] == 'A') area.type = SH::disasm::AREA_TYPE::ASCII;
-		else if(str[0] == 'S') area.type = SH::disasm::AREA_TYPE::SKIP;
+		else if(str[0] == 'S') { area.type = SH::disasm::AREA_TYPE::SKIP; size = 2; }
 		else return false;
 
 		if(str[1] != ':') return false;
@@ -66,7 +69,9 @@ namespace {
 		auto n = (utils::input("%x,%x", &str[2]) % org % end).num();
 		if(n == 0) return false;
 		else if(n == 1) {
-			end = org;
+			end = org | (size - 1);
+		} else {
+			end |= (size - 1);
 		}
 		if(org > end) {
 			std::cerr << std::format("Illegal area address: org:{:08X} > end:{:08X}", org, end) << std::endl;
