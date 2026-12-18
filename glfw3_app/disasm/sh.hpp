@@ -1529,8 +1529,13 @@ nullptr
 				if(area) continue;
 
 				if((pc & 1) != 0) {
+					std::string spc;
+					build_space_(spc, out_rule_.opr_pos);
+					std::string out;
+					disp_data_const_(AREA_TYPE::BYTE, pc, ptr, 1, out);
 					++pc;
 					++ptr;
+					std::cout << spc << out << std::endl;
 				}
 
 				std::string spc;

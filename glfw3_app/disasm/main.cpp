@@ -44,7 +44,7 @@ namespace {
 		std::cout << std::format("    -t8                       TAB space 8") << std::endl;
 		std::cout << std::format("    -ts                       Convert TAB codes to space codes") << std::endl;
 		std::cout << std::format("    -org address              Start address") << std::endl;
-		std::cout << std::format("    -area (BWLAS):org[,end]   Area zone (Byte/Word/Long/Ascii)") << std::endl;
+		std::cout << std::format("    -area (BWLAS):org[,end]   Area zone (Byte/Word/Long/Ascii/Skip)") << std::endl;
 		std::cout << std::format("    --verbose                 Verbose output") << std::endl;
 		std::cout << std::endl;
 	}
