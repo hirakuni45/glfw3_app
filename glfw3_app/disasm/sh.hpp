@@ -68,6 +68,11 @@ nullptr
 	class disasm {
 	public:
 
+		static constexpr int FIRST_SPACE = 8;
+		static constexpr int OPERAND_SPACE = 8;
+		static constexpr int COMMENT_SPACE = 16;
+		static constexpr int ASCII_MAX_NUM = 16;
+
 		//-----------------------------------------------------------------//
 		/*!
 			@brief  CPU 種別
@@ -90,6 +95,7 @@ nullptr
 			WORD,	/// word(2 bytes) area
 			LONG,	/// long(4 bytes) area
 			ASCII,	/// ascii area
+			SKIP,	/// skip area
 		};
 
 
@@ -113,6 +119,9 @@ nullptr
 		*/
 		//-----------------------------------------------------------------//
 		struct OUT_RULE {
+			int			ver_y;		/// version year
+			int			ver_m;		/// version month
+			int			ver_d;		/// version day
 			std::string	filename;	/// ファイル名
 			int			tab_num;	/// TAB 数
 			bool		tab_space;	/// TAB 制御コードをスペースに変換
@@ -125,9 +134,10 @@ nullptr
 			AREAS		areas;
 
 			OUT_RULE() noexcept :
+				ver_y(0), ver_m(0), ver_d(0),
 				filename(), tab_num(4),
 				tab_space(false), code_dump(true),
-				opr_pos(8), adr_pos(8), cmt_pos(16),
+				opr_pos(FIRST_SPACE), adr_pos(OPERAND_SPACE), cmt_pos(COMMENT_SPACE),
 				org(0),
 				areas()
 				{ }
@@ -248,6 +258,7 @@ nullptr
 			bool			SH_1;	// SH-1
 			bool			SH_2;	// SH-2
 			bool			SH_DSP;	// SH-DSP
+			bool			zero_exp;
 			ADRS_MODE		adrs_mode;
 			uint32_t		access_size;
 
@@ -260,6 +271,7 @@ nullptr
 				cycle(0),
 				tbit(Tbit::none),
 				SH_1(false), SH_2(false), SH_DSP(false),
+				zero_exp(false),
 				adrs_mode(ADRS_MODE::NONE), access_size(0)
 				{ }
 		};
@@ -446,6 +458,17 @@ nullptr
 			return 1;
 		}
 
+		bool zero_exp_(const std::string& str) noexcept
+		{
+			// TST、AND、OR、XOR #imm は zerok 拡張
+			const char* p = str.c_str();
+			if(strncmp(p, "TST", 3) == 0) return true;
+			else if(strncmp(p, "AND", 3) == 0) return true;
+			else if(strncmp(p, "OR", 2) == 0) return true;
+			else if(strncmp(p, "XOR", 3) == 0) return true;
+			return false;
+		}
+
 		void build_table_(const char** top) noexcept
 		{
 			dis_table t;
@@ -483,6 +506,7 @@ nullptr
 					else t.SH_DSP = false;
 					t.adrs_mode = scan_addressing_(t.adr);
 					t.access_size = access_size_(t.opr);
+					t.zero_exp = zero_exp_(t.opr);
 					dis_tables_.push_back(t);
 					break;
 				default:
@@ -510,7 +534,7 @@ nullptr
 			}
 		}
 
-		uint16_t big16_(const uint8_t* ptr) noexcept
+		static uint16_t big16_(const uint8_t* ptr) noexcept
 		{
 			uint16_t v = 0;
 			v = *ptr++;
@@ -519,7 +543,7 @@ nullptr
 			return v;
 		}
 
-		uint32_t big32_(const uint8_t* ptr) noexcept
+		static uint32_t big32_(const uint8_t* ptr) noexcept
 		{
 			uint32_t v = 0;
 			v = *ptr++;
@@ -565,6 +589,97 @@ nullptr
 			}
 		}
 
+		void list_pc_relative_(uint32_t a, const dis_table& t, std::string& cmt) const noexcept
+		{
+			uint32_t ofs = a - prog_ofs_;
+			if(ofs >= 0 && (ofs + t.access_size) <= prog_max_) {
+				if(t.access_size == 2) {
+					cmt += std::format(" 0x{:04X}", big16_(&prog_org_[ofs]));
+				} else if(t.access_size == 4) {
+					cmt += std::format(" 0x{:08X}", big32_(&prog_org_[ofs]));
+				}
+			} else {
+				if(t.access_size == 2) {
+					cmt += " 0x----";
+				} else if(t.access_size == 4) {
+					cmt += " 0x--------";
+				}
+			}
+		}
+
+		void disp_pc_offset_(uint32_t pc, const dis_table& t, uint32_t& a, uint32_t& d) const noexcept
+		{
+			d *= t.access_size;
+			uint32_t pc_align = 0xffff'fffe;
+			if(t.access_size == 4) pc_align &= 0xffff'fffc;
+			a = ((pc + 2) & pc_align) + d;
+		}
+
+		static std::string conv_ascii_(uint8_t ch) noexcept
+		{
+			std::string out;
+			if(ch >= 0x20 && ch <= 0x7f) {
+				if(ch == '"') out = "\\\"";
+				else if(ch == '\\') out = "\\\\";
+				else out = static_cast<char>(ch);
+			} else if(ch < 0x20) {
+				switch(ch) {
+				case 0x00:
+					out = "\\0";  // 0
+					break;
+				case 0x09:
+					out = "\\t";  // TAB
+					break;
+				case 0x0A:
+					out = "\\n";  // LF
+					break;
+				case 0x0D:
+					out = "\\r";  // CR
+					break;
+				case 0x07:
+					out = "\\a";  // BELL
+					break;
+				case 0x08:
+					out = "\\b";  // BS
+					break;
+				default:
+					out = std::format("\\x{:x}", ch);
+					break;
+				}
+			} else {
+				out = std::format("\\x{:x}", ch);
+			}
+			return out;
+		}
+
+		static std::string disp_comment_data_(uint32_t pc, uint32_t code, int len = 2) noexcept
+		{
+			std::string out;
+			if(len <= 0) return out;
+
+			if(len == 1) {
+				out = std::format("// {:06X}: 0x{:02X} ", pc, code & 0xff);
+			} else if(len == 2) {
+				out = std::format("// {:06X}: 0x{:04X} ", pc, code & 0xffff);
+			} else {
+				out = std::format("// {:06X}: 0x{:08X} ", pc, code);
+			}
+			out += '"';
+			if(len == 1) {
+				out += conv_ascii_(code & 0xff);
+			} else if(len == 2) {
+				out += conv_ascii_(code >> 8);
+				out += conv_ascii_(code & 0xff);
+			} else {
+				out += conv_ascii_((code >> 24) & 0xff);
+				out += conv_ascii_((code >> 16) & 0xff);
+				out += conv_ascii_((code >> 8) & 0xff);
+				out += conv_ascii_(code & 0xff);
+			}
+			out += '"';
+			return out;
+		}
+
 		std::string addressing_(uint32_t pc, const dis_table& t, uint16_t code) noexcept
 		{
 			std::string out;
@@ -575,37 +690,25 @@ nullptr
 				break;
 			case ADRS_MODE::Simm_Rn:		/// #imm,Rn
 				{
-					int8_t i = ((code & t.i_mask) >> t.i_ris);
+					int16_t i = ((code & t.i_mask) >> t.i_ris);
+					if(t.zero_exp) {
+					} else if(t.i_mask == 0xff && (i & 0x80) != 0) {
+						i |= 0xff00;
+					}
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					out = std::format("#{},R{:X}", i, rn);
 				}
 				break;
 			case ADRS_MODE::Idisp_PC_Rn:	/// @(disp,PC),Rn
 				{
-					int16_t d = ((code & t.d_mask) >> t.d_ris);
-					if(d & 0x80) d |= 0xff00;
-					d *= t.access_size;
-					uint32_t pc_align = 0xffff'fffe;
-					if(t.access_size == 4) pc_align &= 0xffff'fffc;
-					uint32_t a = ((pc + 2) & pc_align) + static_cast<uint32_t>(d);
+					uint32_t d = ((code & t.d_mask) >> t.d_ris);
+					uint32_t a;
+					disp_pc_offset_(pc, t, a, d);
 					adrs_set_.insert(a);
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					out = std::format("L{:06X},R{:X}", a, rn);
 					cmt = std::format("@({},PC),R{:X}", d, rn);
-					uint32_t ofs = a - prog_ofs_;
-					if(ofs >= 0 && (ofs + t.access_size) <= prog_max_) {
-						if(t.access_size == 2) {
-							cmt += std::format(" 0x{:04X}", big16_(&prog_org_[ofs]));
-						} else if(t.access_size == 4) {
-							cmt += std::format(" 0x{:08X}", big32_(&prog_org_[ofs]));
-						}
-					} else {
-						if(t.access_size == 2) {
-							cmt += " 0x----";
-						} else if(t.access_size == 4) {
-							cmt += " 0x--------";
-						}
-					}
+					list_pc_relative_(a, t, cmt);
 				}
 				break;
 			case ADRS_MODE::Rm_Rn:			/// Rm,Rn
@@ -645,16 +748,14 @@ nullptr
 				break;
 			case ADRS_MODE::R0_Idisp_Rn:	/// R0,@(disp,Rn)
 				{
-					int16_t d = ((code & t.d_mask) >> t.d_ris);
-					if((d & 0x80) != 0) d |= 0xff00;
-///					d *= t.access_size;
+					uint16_t d = ((code & t.d_mask) >> t.d_ris);
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					out = std::format("R0,@({},R{:X})", d, rn);
 				}
 				break;
 			case ADRS_MODE::Rm_Idisp_Rn:	/// Rm,@(disp,Rn)
 				{
-					int8_t d = ((code & t.d_mask) >> t.d_ris);
+					uint16_t d = ((code & t.d_mask) >> t.d_ris);
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
 					out = std::format("R{:X},@({},R{:X})", rm, d, rn);
@@ -662,14 +763,14 @@ nullptr
 				break;
 			case ADRS_MODE::Idisp_Rm_R0:	/// @(disp,Rm),R0
 				{
-					int8_t d = ((code & t.d_mask) >> t.d_ris);
+					uint16_t d = ((code & t.d_mask) >> t.d_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
 					out = std::format("@({},R{:X}),R0", d, rm);
 				}
 				break;
 			case ADRS_MODE::Idisp_Rm_Rn:	/// @(disp,Rm),Rn
 				{
-					int8_t d = ((code & t.d_mask) >> t.d_ris);
+					uint16_t d = ((code & t.d_mask) >> t.d_ris);
 					int rn = ((code & t.n_mask) >> t.n_ris);
 					int rm = ((code & t.m_mask) >> t.m_ris);
 					out = std::format("@({},R{:X}),R{:X}", rm, d, rn);
@@ -691,20 +792,26 @@ nullptr
 				break;
 			case ADRS_MODE::R0_Idisp_GBR:	/// R0,@(disp,GBR)
 				{
-					int8_t d = ((code & t.d_mask) >> t.d_ris);
+					uint16_t d = ((code & t.d_mask) >> t.d_ris);
 					out = std::format("R0,@({},GBR)", d);
 				}
 				break;
 			case ADRS_MODE::Idisp_GBR_R0:	/// @(disp,GBR),R0
 				{
-					int8_t d = ((code & t.d_mask) >> t.d_ris);
+					uint16_t d = ((code & t.d_mask) >> t.d_ris);
 					out = std::format("@({},GBR),R0", d);
 				}
 				break;
 			case ADRS_MODE::Idisp_PC_R0:	/// @(disp,PC),R0
 				{
-					int8_t d = ((code & t.d_mask) >> t.d_ris);
-					out = std::format("@({},PC),R0", d);
+					uint32_t d = ((code & t.d_mask) >> t.d_ris);
+					uint32_t a;
+					disp_pc_offset_(pc, t, a, d);
+					adrs_set_.insert(a);
+					int rn = 0;
+					out = std::format("L{:06X},R{:X}", a, rn);
+					cmt = std::format("@({},PC),R{:X}", d, rn);
+					list_pc_relative_(a, t, cmt);
 				}
 				break;
 			case ADRS_MODE::Rn:				/// Rn
@@ -715,7 +822,11 @@ nullptr
 				break;
 			case ADRS_MODE::Simm_R0:		/// #imm,R0
 				{
-					int8_t i = ((code & t.i_mask) >> t.i_ris);
+					int16_t i = ((code & t.i_mask) >> t.i_ris);
+					if(t.zero_exp) {
+					} else if(t.i_mask == 0xff && (i & 0x80) != 0) {
+						i |= 0xff00;
+					}
 					out = std::format("#{},R0", i);
 				}
 				break;
@@ -728,7 +839,11 @@ nullptr
 				break;
 			case ADRS_MODE::Simm_IR0_GBR:	/// #imm,@(R0,GBR)
 				{
-					int8_t i = ((code & t.i_mask) >> t.i_ris);
+					int16_t i = ((code & t.i_mask) >> t.i_ris);
+					if(t.zero_exp) {
+					} else if(t.i_mask == 0xff && (i & 0x80) != 0) {
+						i |= 0xff00;
+					}
 					out = std::format("#{},@(R0,GBR)", i);
 				}
 				break;
@@ -752,7 +867,7 @@ nullptr
 					} else if(t.d_mask == 0xfff) {
 						if((d & 0x800) != 0) d |= 0xf000;
 					} else {
-						std::cerr << std::format("Illegual label mask: {:04X}", t.d_mask) << std::endl;
+						std::cerr << std::format("Illegal label mask: {:04X}", t.d_mask) << std::endl;
 					}
 					d *= 2;
 					auto a = static_cast<uint32_t>(static_cast<int32_t>(pc) + 4 + static_cast<int32_t>(d));
@@ -840,8 +955,14 @@ nullptr
 				break;
 			case ADRS_MODE::Idisp_PC:		/// @(disp,PC)
 				{
-					int8_t d = ((code & t.d_mask) >> t.d_ris);
-					out = std::format("@({},PC)", d);
+					uint32_t d = ((code & t.d_mask) >> t.d_ris);
+					uint32_t a;
+					disp_pc_offset_(pc, t, a, d);
+					adrs_set_.insert(a);
+					int rn = 0;
+					out = std::format("L{:06X}", a);
+					cmt = std::format("@({},PC)", d);
+					list_pc_relative_(a, t, cmt);
 				}
 				break;
 			case ADRS_MODE::Rm_MACH:		/// Rm,MACH
@@ -1139,12 +1260,12 @@ nullptr
 				}
 				break;
 			default:
-				std::cerr << "Illegual addressing mode." << std::endl;
+				std::cerr << "Illegal addressing mode." << std::endl;
 				break;
 			}
 			if(out_rule_.code_dump) {
 				build_space_(out, out_rule_.cmt_pos);
-				out += std::format("// {:06X}: 0x{:04X}", pc, code);
+				out += disp_comment_data_(pc, code);
 				if(!cmt.empty()) {
 					out += "  ";
 					out += cmt;
@@ -1156,6 +1277,58 @@ nullptr
 			}
 			
 			return out;
+		}
+
+		int disp_data_const_(AREA_TYPE at, uint32_t pc, const uint8_t* ptr, int max, std::string& out) const noexcept
+		{
+			std::string adr;
+			uint32_t data;
+			int len = 0;
+			switch(at) {
+			case AREA_TYPE::WORD:
+				data = (ptr[0] << 8) | ptr[1];
+				out = "DC.W";
+				adr = std::format("0x{:04X}", data);
+				len = 2;
+				break;
+			case AREA_TYPE::LONG:
+				data = (ptr[0] << 24) | (ptr[1] << 16) | (ptr[2] << 8) | ptr[3];
+				out = "DC.L";
+				adr = std::format("0x{:08X}", data);
+				len = 4;
+				break;
+			case AREA_TYPE::ASCII:
+				if(max != 0) {
+					out = "ASCII";
+					adr += '"';
+					len = 0;
+					for(int i = 0; i < max; ++i) {
+						if(i == ASCII_MAX_NUM) break;
+						adr += conv_ascii_(*ptr);
+						++ptr;
+						++len;
+					}
+					adr += '"';
+				}
+				break;
+			case AREA_TYPE::BYTE:
+			default:
+				data = ptr[0];
+				out = "DC.B";
+				adr = std::format("0x{:02X}", data);
+				len = 1;
+				break;
+			}
+
+			build_space_(out, out_rule_.adr_pos);
+			build_space_(adr, out_rule_.cmt_pos);
+			if(at == AREA_TYPE::ASCII) {
+				adr += std::format("  // {:06X}:", pc);
+			} else {
+				adr += disp_comment_data_(pc, data, len); 
+			}
+			out += adr;
+			return len;
 		}
 
 		bool pass0_(CPU_TYPE typ, uint32_t pc, uint16_t code, std::string& out) noexcept
@@ -1182,9 +1355,11 @@ nullptr
 					return true;
 				}
 			}
-			out = "DC.W";
-			build_space_(out, out_rule_.adr_pos);
-			out += std::format("0x{:04X}", code);
+			uint8_t data[2];
+			data[0] = code >> 8;
+			data[1] = code & 0xff;
+			disp_data_const_(AREA_TYPE::WORD, pc, data, 2, out);
+
 			return false;
 		}
 
@@ -1267,6 +1442,7 @@ nullptr
 			std::cout << std::format("//") << std::endl;
 			std::cout << std::format("// SH-{} DisAssembler", tt[static_cast<int>(typ)]) << std::endl;
 			std::cout << std::format("// File name: '{}' ({} bytes)", out_rule_.filename, max) << std::endl;
+			std::cout << std::format("// Version {}.{:02}{:02}", (out_rule_.ver_y % 100), out_rule_.ver_m, out_rule_.ver_d) << std::endl;
 			std::cout << std::format("//") << std::endl;
 			{
 				std::string tmp;
@@ -1285,24 +1461,83 @@ nullptr
 
 			uint32_t pc = out_rule_.org;
 			while(pc < (out_rule_.org + max)) {
+				bool area = false;
+				for(const auto& t : out_rule_.areas) {
+					if(t.org <= pc && pc <= t.end) {
+						if(t.type == AREA_TYPE::BYTE) {
+							pc += 1;
+							ptr += 1;
+						} else if(t.type == AREA_TYPE::WORD) {
+							pc += 2;
+							ptr += 2;
+						} else if(t.type == AREA_TYPE::LONG) {
+							pc += 4;
+							ptr += 4;
+						} else if(t.type == AREA_TYPE::ASCII) {
+							pc += 1;
+							ptr += 1;
+						} else if(t.type == AREA_TYPE::SKIP) {
+							pc += 1;
+							ptr += 1;
+						}
+						area = true;
+						break;
+					}
+				}
+				if(area) continue;
+
+				if((pc & 1) != 0) {
+					++pc;
+					++ptr;
+				}
 				std::string out;
 				auto code = big16_(ptr);
 				pass0_(typ, pc, code, out);
 				pc += 2;
 				ptr += 2;
 			}
+
 			ptr = static_cast<const uint8_t*>(src);
 			pc = out_rule_.org;
 			while(pc < (out_rule_.org + max)) {
-				std::string out;
-				auto code = big16_(ptr);
-				pass0_(typ, pc, code, out);
 				auto it = adrs_set_.find(pc);
 				if(it != adrs_set_.end()) {
 					std::cout << std::format("L{:06X}:", *it) << std::endl;
 				}
+
+				bool area = false;
+				for(const auto& t : out_rule_.areas) {
+					if(t.org <= pc && pc <= t.end) {
+						std::string spc;
+						build_space_(spc, out_rule_.opr_pos);
+						if(t.type == AREA_TYPE::SKIP) {
+							std::cout << std::format("// Skip area: 0x{:06X} to 0x{:06X}", t.org, t.end) << std::endl;
+							int len = t.end + 1 - pc;
+							pc += len;
+							ptr += len;
+						} else {
+							std::string out;
+							int max = t.end + 1 - pc;
+							auto len = disp_data_const_(t.type, pc, ptr, max, out);
+							pc += len;
+							ptr += len;
+							std::cout << spc << out << std::endl;
+						}
+						area = true;
+					}
+				}
+				if(area) continue;
+
+				if((pc & 1) != 0) {
+					++pc;
+					++ptr;
+				}
+
 				std::string spc;
 				build_space_(spc, out_rule_.opr_pos);
+				std::string out;
+				auto code = big16_(ptr);
+				pass0_(typ, pc, code, out);
 				std::cout << spc << out << std::endl;
 				pc += 2;
 				ptr += 2;
@@ -1310,3 +1545,44 @@ nullptr
 		}
 	};
 }
+
+#if 0
+						std::string opr;
+						std::string data;
+						std::string cmt = std::format("// {:06X}", pc);
+						if(t.type == AREA_TYPE::BYTE) {
+							opr = "DC.B";
+							data += std::format("0x{:02X}", *ptr);
+							pc += 1;
+							ptr += 1;
+						} else if(t.type == AREA_TYPE::WORD) {
+							opr = "DC.W";
+							data += std::format("0x{:04X}", big16_(ptr));
+							pc += 2;
+							ptr += 2;
+						} else if(t.type == AREA_TYPE::LONG) {
+							opr = "DC.L";
+							data = std::format("0x{:08X}", big32_(ptr));
+							pc += 4;
+							ptr += 4;
+						} else if(t.type == AREA_TYPE::ASCII) {
+							opr = "DC.B";
+							uint8_t v = *ptr;
+							if(v >= 0x20 && v <= 0x7F) {
+								data = std::format("'{}'", v);
+							} else {
+								data = std::format("0x{:02X}", v);
+							}
+							pc += 1;
+							ptr += 1;
+						}
+						std::string spc;
+						build_space_(spc, out_rule_.opr_pos);
+						build_space_(opr, out_rule_.adr_pos);
+						std::cout << spc << opr;
+						build_space_(data, out_rule_.cmt_pos);
+						std::cout << data << cmt;
+						std::cout << std::endl;
+						area = true;
+						break;
+#endif

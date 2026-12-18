@@ -1,6 +1,9 @@
 //=========================================================================//
 /*! @file
-	@brief  SH-1/2/DSP DisAssembler
+	@brief  SH-1/2/DSP DisAssembler @n
+			2026/12/14: 最初のバージョン @n
+			2026/12/15: 基本的機能を実装 @n
+			2026/12/16: disp+PC の不具合を修正、機能の見直し
 	@author 平松邦仁 (hira@rvf-rc45.net)
 	@copyright	Copyright (C) 2026 Kunihito Hiramatsu @n
 				Released under the MIT license @n
@@ -15,7 +18,7 @@ namespace {
 
 	static constexpr int version_y_ = 2026;
 	static constexpr int version_m_ = 12;
-	static constexpr int version_d_ = 15;
+	static constexpr int version_d_ = 19;
 
 	SH::disasm disasm_;
 	SH::disasm::OUT_RULE out_rule_;
@@ -34,15 +37,15 @@ namespace {
 		std::cout << std::format("{} [options] [input-file]", tmp) << std::endl;
 		std::cout << std::endl;
 		std::cout << std::format("[options]:") << std::endl;
-		std::cout << std::format("    -1                       SH-1 (defalut)") << std::endl;
-		std::cout << std::format("    -2                       SH-2") << std::endl;
-		std::cout << std::format("    -dsp                     SH-DSP") << std::endl;
-		std::cout << std::format("    -t4                      TAB space 4 (default)") << std::endl;
-		std::cout << std::format("    -t8                      TAB space 8") << std::endl;
-		std::cout << std::format("    -ts                      Convert TAB codes to space codes") << std::endl;
-		std::cout << std::format("    -org address             Start address") << std::endl;
-		std::cout << std::format("    -area (BWLA):org[,end]   Area zone (Byte/Word/Long/Ascii)") << std::endl;
-		std::cout << std::format("    --verbose                Verbose output") << std::endl;
+		std::cout << std::format("    -1                        SH-1 (defalut)") << std::endl;
+		std::cout << std::format("    -2                        SH-2") << std::endl;
+		std::cout << std::format("    -dsp                      SH-DSP") << std::endl;
+		std::cout << std::format("    -t4                       TAB space 4 (default)") << std::endl;
+		std::cout << std::format("    -t8                       TAB space 8") << std::endl;
+		std::cout << std::format("    -ts                       Convert TAB codes to space codes") << std::endl;
+		std::cout << std::format("    -org address              Start address") << std::endl;
+		std::cout << std::format("    -area (BWLAS):org[,end]   Area zone (Byte/Word/Long/Ascii)") << std::endl;
+		std::cout << std::format("    --verbose                 Verbose output") << std::endl;
 		std::cout << std::endl;
 	}
 
@@ -53,6 +56,7 @@ namespace {
 		else if(str[0] == 'W') area.type = SH::disasm::AREA_TYPE::WORD;
 		else if(str[0] == 'L') area.type = SH::disasm::AREA_TYPE::LONG;
 		else if(str[0] == 'A') area.type = SH::disasm::AREA_TYPE::ASCII;
+		else if(str[0] == 'S') area.type = SH::disasm::AREA_TYPE::SKIP;
 		else return false;
 
 		if(str[1] != ':') return false;
@@ -65,7 +69,23 @@ namespace {
 			end = org;
 		}
 		if(org > end) {
-			std::cerr << std::format("Illegual area address: org:{:08X} > end:{:08X}", org, end) << std::endl;
+			std::cerr << std::format("Illegal area address: org:{:08X} > end:{:08X}", org, end) << std::endl;
+			return false;
+		}
+		bool moderr = false;
+		switch(area.type) {
+		case SH::disasm::AREA_TYPE::WORD:
+			if((org & 1) != 0) moderr = true;
+			break;
+		case SH::disasm::AREA_TYPE::LONG:
+			if((org & 3) != 0) moderr = true;
+			break;
+		default:
+			break;
+		}
+		if(moderr) {
+			std::cerr << std::format("Illegal area address (mod): org:{:08X}", org) << std::endl;
+			return false;
 		}
 		area.org = org;
 		area.end = end;
@@ -119,8 +139,13 @@ int main(int argc, char** argv)
 	uint32_t org_value = 0;
 	if(org_address != nullptr) {
 		if(!(utils::input("%x", org_address) % org_value).status()) {
-			std::cerr << std::format("ORG address convert error.: '{}'", org_address);
+			std::cerr << std::format("ORG address convert error: '{}'", org_address);
 			err = true;
+		} else {
+			if((org_value & 1) != 0) {
+				std::cerr << std::format("ORG address mod error: '0x{:08X}'", org_value) << std::endl;
+				err = true;
+			}
 		}
 	}
 
@@ -145,7 +170,7 @@ int main(int argc, char** argv)
 
 		std::cout << std::format("ORG address: 0x{:08X}", org_value) << std::endl;
 		for(const auto t : out_rule_.areas) {
-			static constexpr const char* types[] = { "Byte: ", "Word: ", "Long: ", "Ascii:" };
+			static constexpr const char* types[] = { "Byte: ", "Word: ", "Long: ", "Ascii:", "Skip:" };
 			std::cout << std::format("AREA: {} 0x{:08X} - 0x{:08X}", types[static_cast<int>(t.type)], t.org, t.end) << std::endl; 
 		}
 		std::cout << std::format("TAB num: {}", out_rule_.tab_num) << std::endl;
@@ -160,6 +185,9 @@ int main(int argc, char** argv)
 
 	disasm_.initialize();
 
+	out_rule_.ver_y = version_y_;
+	out_rule_.ver_m = version_m_;
+	out_rule_.ver_d = version_d_;
 	out_rule_.filename = filename;
 	out_rule_.org = org_value;
 

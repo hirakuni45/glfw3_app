@@ -37,7 +37,8 @@ LIB_DIR_USR	=
 CFLAGS		=
 PFLAGS		=
 
-RUN_PARA	=	-2 -org 200000 -area W:200058,200133 TMOTION.SH2 > list.txt
+RUN_PARA	=	-2 -org 200000 -area L:200058,200077 -area S:200080,23394F TMOTION.SH2 > boot.s
+# RUN_PARA	=	-2 -org 200000 -area L:200058,200077 -area A:200080,200133 TMOTION.SH2 > list.s
 
 -include makefile.base
 
