@@ -106,18 +106,21 @@ CPMM	=	clang++
 CCMM	=	clang
 endif
 
-POPT	=	-O2 -std=c++20
-COPT	=	-O2
+POPT	=	-std=c++20
+COPT	=
 LOPT	=
 
 PFLAGS	+=	-DHAVE_STDINT_H
 CFLAGS	+=	
 
 ifeq ($(BUILD),debug)
-	POPT += -g
-	COPT += -g
+	POPT += -g -O0
+	COPT += -g -O0
 	PFLAGS += -DDEBUG
 	CFLAGS += -DDEBUG
+else
+	POPT += -O2
+	COPT += -O2
 endif
 
 ifeq ($(BUILD),release)
