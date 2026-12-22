@@ -150,7 +150,7 @@ endif
 
 all: $(BUILD) $(TARGET)$(FEXT)
 
-$(TARGET)$(FEXT): $(OBJECTS) $(ICON_OBJ) Makefile ../common/makefile
+$(TARGET)$(FEXT): $(OBJECTS) $(ICON_OBJ) Makefile makefile.base
 	$(LK) $(LFLAGS) $(LIBS) $(OBJECTS) $(ICON_OBJ) $(LIBN) -o $(TARGET)$(FEXT)
 
 $(BUILD)/%.o : %.c
@@ -164,13 +164,13 @@ $(BUILD)/%.o : %.cpp
 $(ICON_OBJ): $(ICON_RC)
 	$(RC) -i $< -o $@
 
-$(BUILD)/%.d : %.c Makefile ../common/makefile
+$(BUILD)/%.d : %.c Makefile makefile.base
 	mkdir -p $(dir $@); \
 	$(CCMM) -MM -DDEPEND_ESCAPE $(COPT) $(CFLAGS) $(CINCS) $< \
 	| sed 's/$(notdir $*)\.o:/$(subst /,\/,$(patsubst %.d,%.o,$@) $@):/' > $@ ; \
 	[ -s $@ ] || rm -f $@
 
-$(BUILD)/%.d : %.cpp Makefile ../common/makefile
+$(BUILD)/%.d : %.cpp Makefile makefile.base
 	mkdir -p $(dir $@); \
 	$(CPMM) -MM -DDEPEND_ESCAPE $(POPT) $(PFLAGS) $(PINCS) $< \
 	| sed 's/$(notdir $*)\.o:/$(subst /,\/,$(patsubst %.d,%.o,$@) $@):/' > $@ ; \
@@ -195,7 +195,7 @@ dllname:
 
 tarball:
 	tar cfvz $(TARGET)_$(shell date +%Y%m%d%H).tgz \
-	*.[hc]pp Makefile ../common/*/*.[hc]pp ../common/*/*.[hc]
+	*.[hc]pp Makefile makefile.base sed
 
 bin_zip:
 	$(LK) $(LFLAGS) $(LIBS) $(OBJECTS) $(ICON_OBJ) $(LIBN) -mwindows -o $(TARGET)$(FEXT) 
